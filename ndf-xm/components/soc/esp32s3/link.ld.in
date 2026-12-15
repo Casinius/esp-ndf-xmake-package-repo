@@ -98,8 +98,13 @@ SECTIONS
     .rtc.noinit (NOLOAD) : { *(.rtc.noinit .rtc.noinit.*) } > rtcslow
 
     .rfmark (NOLOAD) : { *(.rfmark) }    /* non-empty only if the RF dump capture is linked (components/drivers/rf/rf_dump.c): bank 2 */
-    .rfmark_dac (NOLOAD) : { *(.rfmark_dac) }   /* non-empty only if DAC playback / streaming is: banks 0 and 1 too */
-    _rfmark_size = SIZEOF(.rfmark); _rfmark_dac_size = SIZEOF(.rfmark_dac);   /* the heap leaves those banks out (components/lib/heap.c) */
+    .rfmark_dac (NOLOAD) : { *(.rfmark_dac) }   /* non-empty only if DAC playback / streaming is: banks 0..2 */
+    _rfmark_size = SIZEOF(.rfmark); _rfmark_dac_size = SIZEOF(.rfmark_dac);   /* informational: which markers are linked (the heap uses _rf_low) */
+    /* The baseband dump engine writes only the banks selected one-hot in BANK_SEL, and the application declares which of
+     * them it uses (apps.json / app.cfg "rf_banks" -> NDF_RF_LOW = the lowest set bank). Everything from that bank up to
+     * 0x3FCE0000 is the engine's, below it is ordinary RAM: code, data and stacks must end at _rf_low, and the heap takes
+     * what is left over (components/lib/heap.c). Capture selects bank 2 only (0x3FCD0000); NDF_RF_LOW = 0: no bank kept. */
+    _rf_low = SIZEOF(.rfmark_dac) ? NDF_RF_LOW : SIZEOF(.rfmark) ? 0x3FCD0000 : 0;
 
     /DISCARD/ : { *(.comment .note.* .eh_frame .xt.prop .xt.prop.* .xtensa.info) }
 }
@@ -108,6 +113,6 @@ ASSERT(_vector_table == 0x40378000, "vector table must be first in IRAM")
 ASSERT(NDF_XIP_SIZE <= 0x100000, "XIP_SIZE: the code window is 1 MB (MMU entries 496-511)")
 ASSERT(!NDF_BOOT_FAST || _data_end <= 0x3FCE7E00, "fast boot: the loaded image must end below the loader (0x3FCE7E00)")
 ASSERT(_stack1_top <= RAM_END, "RAM full: code + data + stacks exceed SRAM below the ROM loader area (or the trace blocks)")
-/* the baseband dump engine writes SRAM bank 2 (0x3FCD0000..0x3FCDFFFF) for a capture and banks 0..1 (from 0x3FCB0000) for DAC playback / streaming */
-ASSERT(SIZEOF(.rfmark) == 0 || _stack1_top <= 0x3FCD0000, "RF dump capture in use: code + data + stacks must end below 0x3FCD0000")
-ASSERT(SIZEOF(.rfmark_dac) == 0 || _stack1_top <= 0x3FCB0000, "RF DAC playback / streaming in use: code + data + stacks must end below 0x3FCB0000")
+/* the RF banks are reserved per bank (NDF_RF_LOW, apps.json "rf_banks"): code, data and stacks must stay below the lowest
+ * bank the engine selects, otherwise the engine's writes land in the heap or the stacks */
+ASSERT(_rf_low == 0 || _stack1_top <= _rf_low, "RF banks in use: code + data + stacks must end below the lowest bank the engine selects")

@@ -16,10 +16,13 @@ API and findings: `docs/RF_API.md`. Lab wording rule: plain engineering wording,
 - **Uncommitted (in the working tree):** the `gfsk` generator in `examples/rf/rf_pkt/main.c`, `STACK0_SIZE = 7168`
   in `examples/rf/rf_pkt/app.cfg`, the `corr` command sharing `sbuf`, `bench/rfmeas/demod_*.py` and
   `bench/rfmeas/data/demod_*.txt`, this file.
-- **`rf_pkt` is at its RAM limit** (code + data + stacks must end below `0x3FCB0000`, the dump engine's banks).
-  New bench probes go into a separate small app, not `rf_pkt`.
-- **Pre-existing build failures** (same RAM check, already failing before this work): `components/lib/test_apps/libc_test`,
-  `components/drivers/*/test_apps/*_unit`, `components/soc/test_apps/sys_test`.
+- **`rf_pkt` RAM limit:** it declares `"rf_banks": 6` (DAC bank 1 + capture bank 2; bank 0 is ordinary RAM for it), so
+  code + data + stacks now end at the dump banks' lowest selected bank (`_rf_low`, 64 KB further out than before) and it
+  links with ~55 KB to spare. The `deccap` command needs `rf_stream`, which rotates all three banks, and therefore panics
+  under this mask — bench probes that stream go into a separate app (or an app with `rf_banks: 7`), not `rf_pkt`.
+- **Build failures that used to come from that RAM check** (`components/lib/test_apps/libc_test`, the `*_unit` test apps,
+  `components/soc/test_apps/sys_test`) are gone: the reservation is per bank now, so non-RF applications neither lose the
+  192 KB nor fail the link.
 
 ## Follow-up list 1 (approved 2026-10-22) — done
 

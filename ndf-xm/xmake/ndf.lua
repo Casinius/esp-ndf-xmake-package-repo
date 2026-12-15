@@ -200,11 +200,13 @@ local DEFAULTS = {
     part_table_addr = "0x80000", ota_xip_off = "0x80000",
     boot_fast = "1", boot_load_addr = "0x2000",
     xip = "lib", xip_addr = "0x300000", xip_size = "0x100000",
+    rf_banks = "7",                     -- SRAM banks the RF dump engine may select: bit0..2 = banks 0..2, default all
 }
 
 local JSON_KEYS = {
     "xip", "stack0", "stack1", "flash_mode", "flash_freq", "boot_fast",
     "boot_load_addr", "xip_addr", "xip_size", "ota_xip_off", "part_table_addr",
+    "rf_banks",
 }
 
 -- app.cfg keys are the old app.mk names
@@ -214,7 +216,23 @@ local CFG_KEYS = {
     PART_TABLE_ADDR = "part_table_addr", OTA_XIP_OFF = "ota_xip_off",
     BOOT_FAST = "boot_fast", BOOT_LOAD_ADDR = "boot_load_addr",
     XIP = "xip", XIP_ADDR = "xip_addr", XIP_SIZE = "xip_size",
+    RF_BANKS = "rf_banks",
 }
+
+-- the SRAM banks the baseband dump engine can select (rf_dump.h): bank b starts at RF_BANK0 + 0x10000 * b
+local RF_BANK0 = 0x3FCB0000
+local RF_BANK_COUNT = 3
+
+-- lowest bank selected by the rf_banks mask, or 0 if the mask is 0: the linker script reserves from there
+local function rf_low(cfg)
+    local mask = tonumber(ws(cfg.rf_banks)) or 7
+    for b = 0, RF_BANK_COUNT - 1 do
+        if math.floor(mask / 2 ^ b) % 2 >= 1 then
+            return string.format("0x%X", RF_BANK0 + 0x10000 * b)
+        end
+    end
+    return "0"
+end
 
 local OPT_KEYS = {
     ["xip"] = "xip", ["stack0"] = "stack0", ["stack1"] = "stack1",
@@ -300,6 +318,12 @@ local function cfg_of(app)
     else
         cfg.xip_num = "1"
     end
+    local bank_mask = tonumber(ws(cfg.rf_banks))
+    if not bank_mask or bank_mask < 0 or bank_mask >= 2 ^ RF_BANK_COUNT or bank_mask ~= math.floor(bank_mask) then
+        raise("%s: rf_banks must be an integer bitmask 0..%d (bit0..bit2 = banks 0..2), got %q",
+              app.path, 2 ^ RF_BANK_COUNT - 1, tostring(cfg.rf_banks))
+    end
+    cfg.rf_banks = string.format("%d", bank_mask)
     cfg.load_at = is_one(cfg.boot_fast) and ws(cfg.boot_load_addr) or "0"
     cfg.boot_fast_num = cfg.load_at ~= "0" and "1" or "0"
     cfg.out = path.join(cfg.dir, cfg.no_accel and "build-noaccel" or "build")
@@ -408,6 +432,7 @@ local function cfg_flags(app, cfg)
     table.insert(flags, "-DNDF_XIP_SIZE=" .. ws(cfg.xip_size))
     table.insert(flags, "-DNDF_OTA_XIP_OFF=" .. ws(cfg.ota_xip_off))
     table.insert(flags, "-DNDF_PART_TABLE_ADDR=" .. ws(cfg.part_table_addr))
+    table.insert(flags, "-DNDF_RF_BANKS=" .. ws(cfg.rf_banks))   -- rf_dump.h: banks the engine may select (apps.json)
     local configh = path.join(cfg.dir, "ndf_config.h")
     if os.isfile(configh) then
         table.insert(flags, "-include")
@@ -607,7 +632,7 @@ local function stamp_text(ctx)
         table.concat(ctx.cflags, " "),
         ws(cfg.stack0), ws(cfg.stack1), ws(cfg.flash_mode), ws(cfg.flash_freq),
         ws(cfg.xip), ws(cfg.xip_addr), ws(cfg.xip_size), ws(cfg.boot_fast),
-        ws(cfg.boot_load_addr), toolchain_root(),
+        ws(cfg.boot_load_addr), ws(cfg.rf_banks), toolchain_root(),
     }, " ")
 end
 
@@ -670,6 +695,7 @@ local function write_link_ld(ctx)
     table.insert(argv, "-DNDF_XIP=" .. cfg.xip_num)
     table.insert(argv, "-DNDF_XIP_ADDR=" .. ws(cfg.xip_addr))
     table.insert(argv, "-DNDF_XIP_SIZE=" .. ws(cfg.xip_size))
+    table.insert(argv, "-DNDF_RF_LOW=" .. rf_low(cfg))   -- lowest SRAM bank this app reserves (link.ld.in: _rf_low)
     local tmp = ctx.link_ld .. ".tmp"
     table.insert(argv, ctx.link_ld_in)
     table.insert(argv, "-o")

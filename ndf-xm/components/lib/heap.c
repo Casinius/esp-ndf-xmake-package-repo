@@ -27,10 +27,21 @@ static void corrupt(const char *why)               /* a hook (tests) sees it and
 
 extern char _stack1_top[];
 #define HEAP_END ((char *)(NDF_APPTRACE ? 0x3FCE8000 : 0x3FCE9000))   /* ROM loader data / trace blocks above (link.ld RAM_END) */
-/* SRAM banks the RF dump engine writes are left out (components/drivers/rf/rf_dump.c, link.ld): bank 2 (0x3FCD0000..0x3FCDFFFF) when
- * the capture is linked (RX IQ calibration), banks 0..2 from 0x3FCB0000 when DAC playback / streaming is. Sizes from the linker. */
-extern char _rfmark_size[], _rfmark_dac_size[];
+/* The SRAM banks the RF dump engine writes are left out (components/drivers/rf/rf_dump.c, link.ld): the linker script
+ * computes _rf_low from the banks the application declares (apps.json "rf_banks", NDF_RF_LOW) - the lowest of them, or 0
+ * when none is kept (nothing linked, or banks 0). Below _rf_low and above the banks (0x3FCE0000) is ordinary RAM. */
+extern char _rf_low[];
 #define RF_BANKS_END ((char *)0x3FCE0000)
+
+/* The value of the linker symbol _rf_low (lowest bank the engine may select, 0 = none) - through an asm barrier, because
+ * the compiler assumes an object's address is never null and would fold the `_rf_low == 0` case away (measured with this
+ * toolchain: the whole-region branch vanished without the barrier). */
+static char *rf_low(void)
+{
+    uintptr_t v = (uintptr_t)_rf_low;
+    __asm__ volatile("" : "+r"(v));
+    return (char *)v;
+}
 
 typedef struct { char *base, *end; size_t nfree, minfree; uint32_t caps; } region_t;
 static region_t reg[3];                            /* internal (one, or two around the dump banks), then PSRAM */
@@ -53,7 +64,7 @@ static void region_init(region_t *r, char *start, char *end, uint32_t caps)
 
 static void init(void)
 {
-    char *lo = (uintptr_t)_rfmark_dac_size ? (char *)0x3FCB0000 : (uintptr_t)_rfmark_size ? (char *)0x3FCD0000 : 0;
+    char *lo = rf_low();                              /* lowest RF bank the engine may select (link.ld), 0 = none */
     if (!lo) { region_init(&reg[0], _stack1_top, HEAP_END, HEAP_INTERNAL | HEAP_DMA); nreg = 1; return; }
     nreg = 0;
     if (lo - _stack1_top > 256) region_init(&reg[nreg++], _stack1_top, lo, HEAP_INTERNAL | HEAP_DMA);   /* (link.ld keeps the stacks below lo) */

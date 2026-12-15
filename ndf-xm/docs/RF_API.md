@@ -83,6 +83,48 @@ Measured (bench/rfmeas/tx_stream.txt, rf_api_test.txt; D0 transmits, C9:48 recei
 | 48,000 units (9.8 s) of a 2.5 MHz tone | 0 late switches, 0 / 100 captures with a phase jump > 0.5 rad (worst 0.098 rad) |
 | Budget per unit | 153 µs window, of which the tail copy takes 76 µs; about 75 µs is left for the callback (a 16-word table fill takes 45 µs) |
 
+### SRAM banks the engine owns (`rf_banks`)
+
+The dump engine writes only the banks selected one-hot in `BANK_SEL` (`0x600C101C`); the rest of the 512 KB SRAM is
+ordinary memory. The reservation is therefore **per bank**, and each application declares the banks it uses:
+
+| Where | What |
+|---|---|
+| `apps.json` `"rf_banks"` (or `RF_BANKS` in `<app>/app.cfg`) | bitmask, bit 0..2 = bank 0..2 (bank *n* is at `0x3FCB0000 + 64 KB·n`). **Default `7`** (all three: what the old build always reserved). |
+| `NDF_RF_BANKS` | the same value as a compile-time define (`rf_dump.h`) |
+| `_rf_low` | the linker script's base of the **lowest** declared bank, or 0. Code, data and stacks must end below it (`link.ld.in`: `ASSERT(_rf_low == 0 \|\| _stack1_top <= _rf_low, …)`), and `heap.c` puts one heap region below it and another above `0x3FCE0000`. |
+
+The heap has two regions, so the reservation is the contiguous span from the lowest declared bank to `0x3FCE0000`: an
+undeclared bank *between* declared ones is not handed out either (declaring bank 0 therefore costs all three banks — the
+default).
+
+An application must declare **every** bank it selects:
+
+- `rf_tx_play`, `rf_tx_tone_khz`, `rf_tx_play_buffer` and the TX DC calibration use **bank 1**.
+- `rf_dump_burst` (and everything built on it: `rf_rx_capture`, the RX calibration, the packet engine) uses **bank 2**.
+- `rf_dac_stream` / `rf_tx_stream` and `rf_stream` / `rf_rx_stream` rotate through **banks 0..2** and need `7`.
+
+A bank outside the mask is refused with `ndf_panic("RF bank not reserved (apps.json rf_banks)")` — before the engine is
+pointed at it — instead of overwriting the heap that took that bank. So a mask that is too small fails loudly on the
+first call that needs the missing bank (for `rf_stream`: `"rf_stream needs rf_banks 7 (banks 0..2)"`).
+
+Example: `examples/rf/rf_pkt` declares `"rf_banks": 6` (banks 1 and 2 only), which moves its code/data/stacks limit from
+`0x3FCB0000` to `0x3FCC0000` and gives the heap bank 0. **Note:** that application's `deccap` command goes through
+`rf_rx_capture_dec` → `rf_stream`, which needs all three banks; it panics with the message above under `rf_banks: 6`.
+
+**Writing into the DAC bank.** `rf_tx_buffer()` returns the DAC bank (`RF_TX_MAX_WORDS` words of internal SRAM, the
+memory `rf_tx_play` copies into), so a waveform can be built in place and started with `rf_tx_play_buffer(n, loop)` —
+no staging copy and no second bank:
+
+```c
+uint32_t *b = rf_tx_buffer();
+for (uint32_t k = 0; k < n; k++) b[k] = rf_sample_word(i, q);
+if (rf_tx_start() == RF_OK) rf_tx_play_buffer(n, 1);   /* loops until rf_tx_stop */
+```
+
+The pointer is valid from `rf_open` in any state, and the bank can also be used as scratch while nothing plays.
+`rf_tx_play(buf, n, loop)` is unchanged: it copies `buf` into that bank and plays it.
+
 ## 4.1 Hardware packet engine (`rf_pkt_*`)
 
 Packets are framed, CRC'd, whitened and stored by the radio's packet hardware, with no CPU in the data path and no BLE protocol in our code.

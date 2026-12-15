@@ -55,7 +55,7 @@ static int gfsk_play(uint32_t khz, int chan, float rate, float dev, int len, int
     if (n > RF_TX_MAX_WORDS) return -2;
     static float g[61]; float gs = 0;
     for (int k = 0; k < 61; k++) { float t = ((float)k - 30) / 10 / 0.2650f; g[k] = expf(-0.5f * t * t); gs += g[k]; }   /* 10 taps per bit, +/-3 bits */
-    uint32_t *b = (uint32_t *)0x3FCB0000u;          /* dump bank 0: idle while transmitting */
+    uint32_t *b = rf_tx_buffer();                   /* the DAC bank (apps.json rf_banks bit 1): built in place, no copy */
     float ph = 0;
     for (uint32_t k = 0; k < n; k++) {
         float x = 0, tb = (float)k / sps;           /* time in bits */
@@ -70,7 +70,7 @@ static int gfsk_play(uint32_t khz, int chan, float rate, float dev, int len, int
         b[k] = tb < (float)nb + 3 ? rf_iq_word((int)lrintf((float)amp * cosf(ph)), (int)lrintf((float)amp * sinf(ph))) : rf_iq_word(0, 0);
     }
     rf_pkt_stop(); rf_tx_stop();
-    int rc = rf_set_freq_khz(khz); if (!rc) rc = rf_tx_start(); if (!rc) rc = rf_tx_play(b, n, 1);
+    int rc = rf_set_freq_khz(khz); if (!rc) rc = rf_tx_start(); if (!rc) rc = rf_tx_play_buffer(n, 1);
     return rc ? rc : (int)n;
 }
 static int chan_of_mhz(int mhz)                  /* as rf_pkt.c chan_of */
@@ -190,10 +190,10 @@ static void command(void)
         printf("tonerx rc %d hz %.0f\n", rc, (double)hz);
     } else if (!strcmp(v[0], "decbench") && n > 1) {        /* decbench decim: decimator cycles per input sample (8192 samples, internal RAM) */
         extern uint32_t rf_dec_bench(uint32_t, const uint32_t *, uint32_t, int16_t *, uint32_t);
-        uint32_t c = rf_dec_bench(strtoul(v[1], 0, 0), (const uint32_t *)0x3FCB0000, 4096, sbuf, 512); printf("decbench %.2f cycles/sample\n", c / 4096.0);
+        uint32_t c = rf_dec_bench(strtoul(v[1], 0, 0), rf_tx_buffer(), 4096, sbuf, 512); printf("decbench %.2f cycles/sample\n", c / 4096.0);
     } else if (!strcmp(v[0], "decsyn") && n > 2) {          /* decsyn decim f_khz: synthetic 10-bit tone through the decimator, output tone level dB */
         extern uint32_t rf_dec_bench(uint32_t, const uint32_t *, uint32_t, int16_t *, uint32_t);
-        uint32_t D = strtoul(v[1], 0, 0); float f = (float)atof(v[2]) * 1e3f; uint32_t *w = (uint32_t *)0x3FCB0000;   /* dump area: free here */
+        uint32_t D = strtoul(v[1], 0, 0); float f = (float)atof(v[2]) * 1e3f; uint32_t *w = rf_tx_buffer();   /* DAC bank: free here (no playback) */
         for (uint32_t k = 0; k < 8192; k++) { float ph = 2 * 3.14159265f * f * (float)k / 16e6f; int i = (int)lrintf(400 * cosf(ph)), q = (int)lrintf(-400 * sinf(ph)); w[k] = ((uint32_t)i & 0x3FF) | ((uint32_t)q & 0x3FF) << 10; }
         uint32_t nout = 8192 / D; rf_dec_bench(D, w, 8192, sbuf, nout > 512 ? 512 : nout);
         float fo = f - 16e6f / (float)D * floorf(f / (16e6f / (float)D) + 0.5f); double re = 0, im = 0; uint32_t m = nout > 512 ? 512 : nout;

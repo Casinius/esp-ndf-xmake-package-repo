@@ -388,9 +388,11 @@ void rf_tx_dc_reset(void)                      /* neutral DC words (a chip witho
 void rf_tx_dc_cal(uint8_t gain, uint16_t bb)
 {
     rf_tx_gain(gain, bb, 0);                    /* initialises the RAM table */
-    volatile uint32_t *z = (volatile uint32_t *)RF_DUMP_BANK(0);
+    /* zero words into the DAC bank (bank 1: any application that plays the DAC must reserve it, apps.json "rf_banks");
+     * bank 0 is not required for playback, so it is left to the heap */
+    volatile uint32_t *z = (volatile uint32_t *)RF_DUMP_BANK(1);
     for (int k = 0; k < 64; k++) z[k] = 0;      /* a stopped DAC holds its last sample: feed it zeros */
-    rf_dac_play(0, 64, 0, 1);
+    rf_dac_play(1, 64, 0, 1);
     rf_pwdet_on();
     unsigned c = wifi_class(bb);
     for (int pass = 0; pass < 2; pass++)

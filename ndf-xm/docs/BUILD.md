@@ -56,6 +56,7 @@ two- or three-line Makefile:
 | `defs` | extra `-D` defines for this application |
 | `xip` | `off` / `lib` / `all` (default `lib`) |
 | `stack0`, `stack1` | core stacks in bytes (default 16384) |
+| `rf_banks` | SRAM banks the RF dump engine may select, as a bitmask: bit 0..2 = bank 0..2 at `0x3FCB0000 + 64 KB·n`, default `7` (all three). The reservation is per bank — the linker keeps code, data and stacks below the lowest declared bank (`_rf_low`) and the heap takes the memory below it and above `0x3FCE0000` — so an application must declare every bank it selects (`rf_tx_play`/DAC playback: 1, `rf_dump_burst`: 2, `rf_stream`/`rf_dac_stream`: 7); the RF code panics on an undeclared bank. `app.cfg` mirror: `RF_BANKS`. See `docs/RF_API.md`. |
 | `unit_main` | link `xmake/unit_main.c` instead of the application's `main()` |
 | `cpp` | the application has C++ sources; link the C++ runtime in `components/lib/cxx` |
 | `flash_mode`, `flash_freq`, `boot_fast`, `boot_load_addr`, `xip_addr`, `xip_size`, `ota_xip_off`, `part_table_addr` | per-application overrides of the image layout defaults |

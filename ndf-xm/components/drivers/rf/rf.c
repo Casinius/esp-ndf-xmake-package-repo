@@ -489,7 +489,22 @@ int rf_tx_play(const uint32_t *buf, uint32_t n, int loop)
     if (rf_state() != RF_STATE_TX) return RF_ERR_STATE;
     if (!n || n > RF_TX_MAX_WORDS) return RF_ERR_RANGE;
     rf_dac_stop();
-    memcpy((void *)RF_DUMP_BANK(1), buf, n * 4);
+    memcpy(rf_tx_buffer(), buf, n * 4);
+    rf_dac_play(1, n, 0, loop);
+    return RF_OK;
+}
+
+uint32_t *rf_tx_buffer(void)
+{
+    rf_bank_require(1);                            /* the DAC's playback bank (bank 1: reserved, see apps.json "rf_banks") */
+    return (uint32_t *)RF_DUMP_BANK(1);
+}
+
+int rf_tx_play_buffer(uint32_t n, int loop)
+{
+    if (rf_state() != RF_STATE_TX) return RF_ERR_STATE;
+    if (!n || n > RF_TX_MAX_WORDS) return RF_ERR_RANGE;
+    rf_dac_stop();
     rf_dac_play(1, n, 0, loop);
     return RF_OK;
 }

@@ -113,6 +113,11 @@ int  rf_tx_set_level_db(int db);         /* -25..0 dB relative to full scale (di
 #define RF_TX_MAX_WORDS 16384u
 /* play n IQ words at 40 MS/s from buf (copied into the DAC bank); loop repeats gaplessly until rf_tx_stop */
 int  rf_tx_play(const uint32_t *buf, uint32_t n, int loop);
+/* the DAC bank itself (RF_TX_MAX_WORDS words of internal SRAM, reserved by the build: apps.json "rf_banks" bit 1):
+ * build the waveform in place, then play it without the copy rf_tx_play does. Valid from rf_open (any state); the
+ * playback itself needs TX. Also usable as scratch while nothing plays. */
+uint32_t *rf_tx_buffer(void);
+int  rf_tx_play_buffer(uint32_t n, int loop);   /* play n words already in rf_tx_buffer(): rf_tx_play minus the memcpy */
 /* gapless stream at 40 MS/s: cb fills 8192 words (205 us of air time) per call, unit after unit; return nonzero to end.
  * The callback has ~75 us per unit (measured: 153 us window - 76 us tail copy; a table fill takes 45 us). Interrupts stay masked. RF_ERR_TIMEOUT = a gap. */
 #define RF_TX_UNIT 8192u

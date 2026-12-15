@@ -4,7 +4,18 @@
 #pragma once
 #include <stdint.h>
 
-#define RF_DUMP_BURST_ADDR 0x3FCD0000u          /* bank 2; the caller keeps 0x3FCB0000..0x3FCE0000 out of the heap */
+/* NDF_RF_BANKS: bitmask of the SRAM banks (bit0..2 = bank 0 @0x3FCB0000 .. bank 2 @0x3FCD0000) this application
+ * reserves for the baseband dump engine. The build sets it from apps.json / app.cfg "rf_banks" (default 7 = all three).
+ * The linker script keeps memory below the lowest set bank (link.ld.in: _rf_low, components/lib/heap.c), and the
+ * functions below refuse a bank outside the mask (ndf_panic) instead of writing into the heap. */
+#ifndef NDF_RF_BANKS
+#define NDF_RF_BANKS 7
+#endif
+#define RF_BANK_COUNT 3
+#define RF_BANK_ALL   ((1u << RF_BANK_COUNT) - 1u)       /* 7: what rf_stream and rf_dac_stream need (they rotate 0..2) */
+
+#define RF_DUMP_BURST_BANK 2u                   /* the one-shot capture bank */
+#define RF_DUMP_BURST_ADDR (0x3FCB0000u + 0x10000u * RF_DUMP_BURST_BANK)
 #define RF_DUMP_MAX        16383u
 
 enum { RF_DUMP_80M = 0, RF_DUMP_40M = 1u << 15, RF_DUMP_16M = 1u << 16 };
@@ -15,6 +26,23 @@ static inline int rf_iq_q(uint32_t w) { return (int32_t)(w << 12) >> 22; }   /* 
 
 #define RF_DUMP_BANK(b) (0x3FCB0000u + 0x10000u * (b))   /* banks 0..2; 3 holds ROM data */
 static inline uint32_t rf_iq_word(int i, int q) { return ((uint32_t)i & 0x3FF) | ((uint32_t)q & 0x3FF) << 10; }
+
+/* 1 if bank b is one this application declared (NDF_RF_BANKS); the functions below panic on a bank outside it */
+static inline int rf_bank_reserved(unsigned b) { return b < (unsigned)RF_BANK_COUNT && (NDF_RF_BANKS & (1u << b)) != 0; }
+
+/* The guards: a bank the engine selects must be declared by the application, otherwise the linker did not reserve it and
+ * the heap took it (writing there corrupts the heap or the stacks). Loud failure instead of silent corruption. */
+void ndf_panic(const char *why, uint32_t pc, const uint32_t *frame, uint32_t sp);   /* components/soc/esp32s3/sys.c */
+static inline void rf_bank_require(unsigned bank)
+{
+    if (!rf_bank_reserved(bank))
+        ndf_panic("RF bank not reserved (apps.json rf_banks)", (uint32_t)(uintptr_t)__builtin_return_address(0), 0, 0);
+}
+static inline void rf_banks_require(uint32_t mask, const char *why)   /* for the calls that rotate through several banks */
+{
+    if ((NDF_RF_BANKS & mask) != mask)
+        ndf_panic(why, (uint32_t)(uintptr_t)__builtin_return_address(0), 0, 0);
+}
 
 /* DAC playback of n words (I 9:0, Q 19:10) from a bank; loop repeats gaplessly. */
 void rf_dac_play(unsigned bank, uint32_t n, int rate80, int loop);

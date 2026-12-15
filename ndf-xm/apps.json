@@ -1269,6 +1269,7 @@
         "components/drivers/rf"
       ],
       "xip": "all",
+      "rf_banks": 6,
       "stack0": "7168",
       "stack1": "1024"
     },
