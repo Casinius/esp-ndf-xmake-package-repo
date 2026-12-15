@@ -1,0 +1,1517 @@
+{
+  "apps": [
+    {
+      "path": "components/arch/test_apps/debug_test",
+      "name": "debug_test",
+      "target": "components_arch_test_apps_debug_test",
+      "desc": "Profiling + debug: perf counters (cycles vs CCOUNT, instructions and loads of a known loop, read cost), a write watchpoint (callback with the store's PC, the store...",
+      "test": {
+        "kind": "unit",
+        "pass": "debug_test PASS done"
+      }
+    },
+    {
+      "path": "components/arch/test_apps/fpu_isr",
+      "name": "fpu_isr",
+      "target": "components_arch_test_apps_fpu_isr",
+      "desc": "FPU inside interrupt handlers (lazy save, components/arch/xtensa/vectors.S).",
+      "test": {
+        "kind": "unit",
+        "pass": "fpu_isr PASS done"
+      }
+    },
+    {
+      "path": "components/arch/test_apps/irq_cost",
+      "name": "irq_cost",
+      "target": "components_arch_test_apps_irq_cost",
+      "desc": "Full interrupt cost per level, with an empty C handler, using CCOMPARE: entry  = handler's first CCOUNT - match time exit   = first CCOUNT back in the interrupted...",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/arch/test_apps/irq_latency",
+      "name": "irq_latency",
+      "target": "components_arch_test_apps_irq_latency",
+      "desc": "Interrupt latency in CPU cycles, per level, using the core's CCOMPARE timers: they fire at an exact CCOUNT, so latency = CCOUNT at handler entry - CCOMPARE.",
+      "test": {
+        "kind": "bench",
+        "pass": "level 5 .*cycles"
+      }
+    },
+    {
+      "path": "components/arch/test_apps/irq_naked",
+      "name": "irq_naked",
+      "target": "components_arch_test_apps_irq_naked",
+      "desc": "Naked level-5 interrupt vs C handler: entry, exit, time lost by the loop.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/arch/test_apps/pie_bench",
+      "name": "pie_bench",
+      "target": "components_arch_test_apps_pie_bench",
+      "desc": "PIE cookbook numbers: cycles per instruction in a zero-overhead loop of 8 copies (throughput) on internal RAM, 16-byte aligned unless stated.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/arch/test_apps/pie_isr",
+      "name": "pie_isr",
+      "target": "components_arch_test_apps_pie_isr",
+      "desc": "PIE vector unit inside interrupt handlers (lazy save, components/arch/xtensa/vectors.S, cause 35).",
+      "test": {
+        "kind": "unit",
+        "pass": "pie_isr PASS done"
+      }
+    },
+    {
+      "path": "components/arch/test_apps/stack_overflow",
+      "name": "stack_overflow",
+      "target": "components_arch_test_apps_stack_overflow",
+      "desc": "Runaway recursion with the boot stack guard (NDF_STACK_GUARD): expect \"*** PANIC ... stack overflow\" with the backtrace, before the stack runs into .bss (a canary...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/drivers/adc/test_apps/adc_unit",
+      "name": "adc_unit",
+      "target": "components_drivers_adc_test_apps_adc_unit",
+      "desc": "unit tests of the adc driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/crypto/test_apps/aes_test",
+      "name": "aes_test",
+      "target": "components_drivers_crypto_test_apps_aes_test",
+      "desc": "AES modes: NIST SP 800-38A F.1-F.5 vectors (AES-128, 4 blocks) by DMA and block by block (CPU path); 64 KB random data DMA vs CPU for every mode, both directions;...",
+      "test": {
+        "kind": "unit",
+        "pass": "aes_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/crypto/test_apps/gcm_test",
+      "name": "gcm_test",
+      "target": "components_drivers_crypto_test_apps_gcm_test",
+      "desc": "AES-GCM against python cryptography tags (bench/gcm/vectors.h): encrypt (tag + first block), decrypt in place, tampered tag rejected; timing per size (sibling:...",
+      "test": {
+        "kind": "unit",
+        "pass": "gcm_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/crypto/test_apps/p256_test",
+      "name": "p256_test",
+      "target": "components_drivers_crypto_test_apps_p256_test",
+      "desc": "P-256: public key, ECDH, ECDSA sign (RFC 6979 k) and verify against bench/p256/vectors.h (python cryptography); random keygen/sign/verify round trip, tampered...",
+      "test": {
+        "kind": "unit",
+        "pass": "p256_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/crypto/test_apps/rng_test",
+      "name": "rng_test",
+      "target": "components_drivers_crypto_test_apps_rng_test",
+      "desc": "RNG test and benchmark (sibling: bench/idf_rng).",
+      "test": {
+        "kind": "unit",
+        "pass": "rng_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/crypto/test_apps/rng_unit",
+      "name": "rng_unit",
+      "target": "components_drivers_crypto_test_apps_rng_unit",
+      "desc": "hardware RNG monobit / byte-frequency sanity",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/crypto/test_apps/rsa_test",
+      "name": "rsa_test",
+      "target": "components_drivers_crypto_test_apps_rsa_test",
+      "desc": "RSA accelerator: x^65537, x^d (full-size exponent) and x*y mod m for 1024/2048/4096-bit moduli against Python's pow() (bench/rsa/vectors.h); timing (sibling:...",
+      "test": {
+        "kind": "unit",
+        "pass": "rsa_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/crypto/test_apps/sha_test",
+      "name": "sha_test",
+      "target": "components_drivers_crypto_test_apps_sha_test",
+      "desc": "SHA accelerator test and benchmark (sibling: bench/idf_sha).",
+      "test": {
+        "kind": "unit",
+        "pass": "sha_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/crypto/test_apps/x25519_test",
+      "name": "x25519_test",
+      "target": "components_drivers_crypto_test_apps_x25519_test",
+      "desc": "X25519: public key, shared secret (python cryptography) and RFC 7748 5.2 vector 1; timing (sibling: bench/idf_x25519).",
+      "test": {
+        "kind": "unit",
+        "pass": "x25519_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/flash/test_apps/flash_mmap",
+      "name": "flash_mmap",
+      "target": "components_drivers_flash_test_apps_flash_mmap",
+      "desc": "Probe: reading flash through the data cache + MMU instead of SPI1 registers.",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/drivers/flash/test_apps/flash_speed",
+      "name": "flash_speed",
+      "target": "components_drivers_flash_test_apps_flash_speed",
+      "desc": "Flash read speed: inspect the SPI1 clock, try faster settings, verify data.",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/drivers/flash/test_apps/flash_test",
+      "name": "flash_test",
+      "target": "components_drivers_flash_test_apps_flash_test",
+      "desc": "Flash driver test and benchmark (sibling: bench/idf_flash).",
+      "test": {
+        "kind": "unit",
+        "pass": "flash_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/flash/test_apps/flash_unit",
+      "name": "flash_unit",
+      "target": "components_drivers_flash_test_apps_flash_unit",
+      "desc": "unit tests of the flash driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/gdma/test_apps/dma_psram_test",
+      "name": "dma_psram_test",
+      "target": "components_drivers_gdma_test_apps_dma_psram_test",
+      "desc": "DMA with PSRAM buffers: SPI2 master writes 8 KB from a PSRAM buffer the CPU just filled (lines dirty in the data cache) to the SPI3 HD slave, whose DMA writes into a...",
+      "test": {
+        "kind": "unit",
+        "pass": "dma_psram_test PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/gdma/test_apps/gdma_ext",
+      "name": "gdma_ext",
+      "target": "components_drivers_gdma_test_apps_gdma_ext",
+      "desc": "GDMA beyond the basics: PSRAM <-> internal and PSRAM -> PSRAM copies (checked, throughput vs CPU memcpy), priority (two channels copying at once, prio 5 vs 0), owner...",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/drivers/gdma/test_apps/gdma_unit",
+      "name": "gdma_unit",
+      "target": "components_drivers_gdma_test_apps_gdma_unit",
+      "desc": "unit tests of the gdma driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/gpio/test_apps/gpio_unit",
+      "name": "gpio_unit",
+      "target": "components_drivers_gpio_test_apps_gpio_unit",
+      "desc": "unit tests of the gpio driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/gptimer/test_apps/gpt_probe",
+      "name": "gpt_probe",
+      "target": "components_drivers_gptimer_test_apps_gpt_probe",
+      "desc": "How long does the timer-group latch take? Cost of each step of gpt_get().",
+      "test": {
+        "kind": "bench",
+        "pass": "gpt_get32 \\d+ cycles"
+      }
+    },
+    {
+      "path": "components/drivers/gptimer/test_apps/gptimer_unit",
+      "name": "gptimer_unit",
+      "target": "components_drivers_gptimer_test_apps_gptimer_unit",
+      "desc": "unit tests of the gptimer driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/i2c/test_apps/i2c_unit",
+      "name": "i2c_unit",
+      "target": "components_drivers_i2c_test_apps_i2c_unit",
+      "desc": "unit tests of the i2c driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/i2s/test_apps/i2s_unit",
+      "name": "i2s_unit",
+      "target": "components_drivers_i2s_test_apps_i2s_unit",
+      "desc": "unit tests of the i2s driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/lcd/test_apps/lcd_unit",
+      "name": "lcd_unit",
+      "target": "components_drivers_lcd_test_apps_lcd_unit",
+      "desc": "unit tests of the lcd driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/ledc/test_apps/ledc_unit",
+      "name": "ledc_unit",
+      "target": "components_drivers_ledc_test_apps_ledc_unit",
+      "desc": "unit tests of the ledc driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/mcpwm/test_apps/mcpwm_unit",
+      "name": "mcpwm_unit",
+      "target": "components_drivers_mcpwm_test_apps_mcpwm_unit",
+      "desc": "unit tests of the mcpwm driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/pcnt/test_apps/pcnt_unit",
+      "name": "pcnt_unit",
+      "target": "components_drivers_pcnt_test_apps_pcnt_unit",
+      "desc": "unit tests of the pcnt driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/psram/test_apps/psram_test",
+      "name": "psram_test",
+      "target": "components_drivers_psram_test_apps_psram_test",
+      "desc": "PSRAM + RF data path: gapless capture into PSRAM (rf_rx_capture_to) and triggered capture (rf_rx_capture_trigger).",
+      "test": {
+        "kind": "manual",
+        "note": "needs the RF data path: run with the RF tools (tools/rf/rf_pkt_test.py)"
+      }
+    },
+    {
+      "path": "components/drivers/rf/test_apps/rf_api_test",
+      "name": "rf_api_test",
+      "target": "components_drivers_rf_test_apps_rf_api_test",
+      "desc": "Test of the public RF API (components/include/rf.h) on C9:48, with D0 running rfctl as the other end (tools/rf/rf_api_test.py drives both).",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/drivers/rf/test_apps/wifi_mac_spike",
+      "name": "wifi_mac_spike",
+      "target": "components_drivers_rf_test_apps_wifi_mac_spike",
+      "desc": "what the Wi-Fi MAC does without a vendor stack (line commands, docs/WIFI_MAC.md)",
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096",
+      "test": {
+        "kind": "manual",
+        "note": "driven by tools/wl/spike_mac.py with the IDF peer"
+      }
+    },
+    {
+      "path": "components/drivers/rf/test_apps/wifi_mac_unit",
+      "name": "wifi_mac_unit",
+      "target": "components_drivers_rf_test_apps_wifi_mac_unit",
+      "desc": "Wi-Fi MAC driver v2 against the IDF AP on the BOX-3 (line commands; tools/wl/test_mac.py)",
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "120",
+        "host": "tools/wl/test_mac.py",
+        "note": "two boards: the IDF peer (BOX-3) runs the access point"
+      }
+    },
+    {
+      "path": "components/drivers/rmt/test_apps/rmt_unit",
+      "name": "rmt_unit",
+      "target": "components_drivers_rmt_test_apps_rmt_unit",
+      "desc": "unit tests of the rmt driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/sdm/test_apps/sdm_unit",
+      "name": "sdm_unit",
+      "target": "components_drivers_sdm_test_apps_sdm_unit",
+      "desc": "unit tests of the sdm driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/spi/test_apps/spi_probe",
+      "name": "spi_probe",
+      "target": "components_drivers_spi_test_apps_spi_probe",
+      "desc": "SPI2 master timing probe for the logic analyzer: CS = GPIO4 (D1), SCLK = GPIO6 (D2). 4-byte transfers, 10 MHz then 40 MHz, 100 us apart.",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/drivers/spi/test_apps/spi_unit",
+      "name": "spi_unit",
+      "target": "components_drivers_spi_test_apps_spi_unit",
+      "desc": "unit tests of the spi driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/storage/test_apps/ota_test",
+      "name": "ota_test",
+      "target": "components_drivers_storage_test_apps_ota_test",
+      "desc": "OTA end to end over real resets (step in RTC memory): factory installs itself into ota_0 -> ota_0 first boot confirms, installs into ota_1 -> ota_1 does not confirm,...",
+      "test": {
+        "kind": "unit",
+        "pass": "ota_test done",
+        "timeout": "180",
+        "note": "installs itself into ota_0 over several real resets"
+      }
+    },
+    {
+      "path": "components/drivers/storage/test_apps/storage_unit",
+      "name": "storage_unit",
+      "target": "components_drivers_storage_test_apps_storage_unit",
+      "desc": "unit tests of the storage driver (wiring: docs/WIRING.md)",
+      "xip": "all",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit",
+        "timeout": "400"
+      }
+    },
+    {
+      "path": "components/drivers/touch/test_apps/touch_unit",
+      "name": "touch_unit",
+      "target": "components_drivers_touch_test_apps_touch_unit",
+      "desc": "unit tests of the touch driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/trace/test_apps/trace_test",
+      "name": "trace_test",
+      "target": "components_drivers_trace_test_apps_trace_test",
+      "desc": "App trace over JTAG: waits for OpenOCD (\"esp apptrace start\"), streams 64 records of 1020 B (u32 seq + pattern), measures CPU cycles per trace_write and the throughput.",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/drivers/tsens/test_apps/tsens_test",
+      "name": "tsens_test",
+      "target": "components_drivers_tsens_test_apps_tsens_test",
+      "desc": "Temperature sensor: eFuse trim, 10 reads (compare with bench/idf_tsens on the same board).",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/drivers/twai/test_apps/twai_unit",
+      "name": "twai_unit",
+      "target": "components_drivers_twai_test_apps_twai_unit",
+      "desc": "unit tests of the twai driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/uart/test_apps/uart_unit",
+      "name": "uart_unit",
+      "target": "components_drivers_uart_test_apps_uart_unit",
+      "desc": "unit tests of the uart driver (wiring: docs/WIRING.md)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/drivers/usb/test_apps/usb_safety_proof",
+      "name": "usb_safety_proof",
+      "target": "components_drivers_usb_test_apps_usb_safety_proof",
+      "desc": "Harmless proof of the OTG recovery path (PHY stays on USB Serial/JTAG): on 'g' from the host, set an RTC_CNTL bit (PAD_HOLD of the unused GPIO21), arm the RTC...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/drivers/wdt/test_apps/wdt_test",
+      "name": "wdt_test",
+      "target": "components_drivers_wdt_test_apps_wdt_test",
+      "desc": "Watchdogs over real resets: RTC WDT fed (no reset) / starved (system reset, then chip reset), TG1 MWDT starved, super WDT armed and starved.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/drivers/xcore/test_apps/xcore_bench",
+      "name": "xcore_bench",
+      "target": "components_drivers_xcore_test_apps_xcore_bench",
+      "desc": "Cost of sharing data between the two cores, in CPU cycles (240 = 1 us).",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/drivers/xcore/test_apps/xcore_bench2",
+      "name": "xcore_bench2",
+      "target": "components_drivers_xcore_test_apps_xcore_bench2",
+      "desc": "Cross-core design benchmark: loose coupling vs locks vs Remote Core Locking vs shared FIFO, plus SRAM bank contention.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/drivers/xcore/test_apps/xcore_bench3",
+      "name": "xcore_bench3",
+      "target": "components_drivers_xcore_test_apps_xcore_bench3",
+      "desc": "Which memory-ordering method is cheapest AND still correct on the S3? V1 memw barriers, V2 acquire/release (L32AI/S32RI), V3 compiler barrier only (relies on the...",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/drivers/xcore/test_apps/xcore_call",
+      "name": "xcore_call",
+      "target": "components_drivers_xcore_test_apps_xcore_call",
+      "desc": "xc_call: core 0 runs a function on core 1 and gets its result (checks it ran on core 1), round trip in cycles; xc_stall: core 1's counter stops while stalled and...",
+      "test": {
+        "kind": "unit",
+        "pass": "xcore_call PASS done"
+      }
+    },
+    {
+      "path": "components/drivers/xcore/test_apps/xcore_naked",
+      "name": "xcore_naked",
+      "target": "components_drivers_xcore_test_apps_xcore_naked",
+      "desc": "Cross-core interrupt with a naked level-5 handler on core 1 vs C handler.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/drivers/xcore/test_apps/xcore_notify",
+      "name": "xcore_notify",
+      "target": "components_drivers_xcore_test_apps_xcore_notify",
+      "desc": "Cross-core interrupt latency by priority level: core 0 raises SYSTEM_CPU_INTR_FROM_CPU_1, core 1's handler answers by writing a word.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/core_test",
+      "name": "core_test",
+      "target": "components_lib_test_apps_core_test",
+      "desc": "Core services: time base, software timers (accuracy, drift, many timers, stop/restart from callbacks, cross-core start), heap, log, delays.",
+      "test": {
+        "kind": "unit",
+        "pass": "=== ALL PASS \\(0 failures\\) ==="
+      }
+    },
+    {
+      "path": "components/lib/test_apps/cpp_test",
+      "name": "cpp_test",
+      "target": "components_lib_test_apps_cpp_test",
+      "desc": "C++ on esp-ndf: global constructors (with priorities), virtual calls, new/delete, templates, std headers that need no runtime (array, algorithm), function-local...",
+      "test": {
+        "kind": "unit",
+        "pass": "cpp_test ALL PASS"
+      },
+      "cpp": true
+    },
+    {
+      "path": "components/lib/test_apps/dsp_bench",
+      "name": "dsp_bench",
+      "target": "components_lib_test_apps_dsp_bench",
+      "desc": "SIMD / FPU kernels vs plain C (-O2), cycles per call, results checked.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/dsp_lib",
+      "name": "dsp_lib",
+      "target": "components_lib_test_apps_dsp_lib",
+      "desc": "Signal-processing library vs ESP-DSP (sibling: bench/idf_dsplib, same LCG inputs, same probes): cycles per call, best of 3; each function also checked against a naive...",
+      "test": {
+        "kind": "unit",
+        "pass": "dsp_lib PASS done"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/ecc_bench",
+      "name": "ecc_bench",
+      "target": "components_lib_test_apps_ecc_bench",
+      "desc": "P-256 field and point primitives in cycles",
+      "test": {
+        "kind": "bench",
+        "pass": "ecc_bench done"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/ecc_unit",
+      "name": "ecc_unit",
+      "target": "components_lib_test_apps_ecc_unit",
+      "desc": "P-256 fault guard (injected faults are refused)",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit",
+        "timeout": "90"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/fastmath_test",
+      "name": "fastmath_test",
+      "target": "components_lib_test_apps_fastmath_test",
+      "desc": "Fast math: accuracy (vs double precision over sweeps) and cycles per call vs our libm (musl, correctly rounded float paths) and, in bench/idf_math, IDF's newlib.",
+      "test": {
+        "kind": "unit",
+        "pass": "fastmath_test PASS done"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/lib_unit",
+      "name": "lib_unit",
+      "target": "components_lib_test_apps_lib_unit",
+      "desc": "heap seals (double free, stray pointer, overflow) and printf %n off",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/libc_test",
+      "name": "libc_test",
+      "target": "components_lib_test_apps_libc_test",
+      "desc": "libc + float runtime: divide/sqrt/conversions bit-exact against host IEEE (numpy) vectors, printf/snprintf formats against C reference strings, strtol/strtof,...",
+      "test": {
+        "kind": "unit",
+        "pass": "=== ALL PASS \\(0 failures\\) ==="
+      }
+    },
+    {
+      "path": "components/lib/test_apps/libm_test",
+      "name": "libm_test",
+      "target": "components_lib_test_apps_libm_test",
+      "desc": "Math library accuracy + speed.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/mem_bench",
+      "name": "mem_bench",
+      "target": "components_lib_test_apps_mem_bench",
+      "desc": "memcpy / memset: speed by size and alignment, exhaustive correctness for small sizes and all offsets, and use from inside an interrupt handler.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/lib/test_apps/nn_lib",
+      "name": "nn_lib",
+      "target": "components_lib_test_apps_nn_lib",
+      "desc": "int8 NN layers vs ESP-NN (sibling bench/idf_nn, same shapes/data from bench/nn/layers.h): cycles per layer (best of 3) and the weighted output checksum, which must...",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/lwip/test_apps/ip_unit",
+      "name": "ip_unit",
+      "target": "components_lwip_test_apps_ip_unit",
+      "desc": "lwIP on the Wi-Fi station (DHCP, ICMP, UDP, TCP) against the IDF AP and its network services (tools/wl/test_ip.py)",
+      "components": [
+        "wifi",
+        "lwip"
+      ],
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack0": "8192",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "600",
+        "host": "tools/wl/test_ip.py",
+        "note": "two boards: the IDF peer (BOX-3) runs the access point, DHCP server and the echo services"
+      }
+    },
+    {
+      "path": "components/net/test_apps/http_unit",
+      "name": "http_unit",
+      "target": "components_net_test_apps_http_unit",
+      "desc": "HTTP server and client on lwIP over the Wi-Fi station, against the IDF peer (tools/wl/test_http.py)",
+      "components": [
+        "wifi",
+        "lwip",
+        "net",
+        "tls"
+      ],
+      "extra_includes": [
+        "components/drivers/rf",
+        "components/lwip/include"
+      ],
+      "xip": "all",
+      "stack0": "8192",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "300",
+        "host": "tools/wl/test_http.py",
+        "note": "two boards: the IDF peer (BOX-3) runs the access point, the HTTP client and an HTTP server"
+      }
+    },
+    {
+      "path": "components/net/test_apps/https_unit",
+      "name": "https_unit",
+      "target": "components_net_test_apps_https_unit",
+      "desc": "HTTPS server and client (TLS 1.3, our own engine) on lwIP over the Wi-Fi station, against the IDF peer's esp_https_server / esp_http_client (tools/wl/test_https.py)",
+      "components": [
+        "wifi",
+        "lwip",
+        "net",
+        "tls"
+      ],
+      "defs": [
+        "-DNDF_NET_MEM_SIZE=8192",
+        "-DNDF_NET_PBUFS=5",
+        "-DNDF_NET_TCP_MSS=536"
+      ],
+      "extra_includes": [
+        "components/drivers/rf",
+        "components/lwip/include"
+      ],
+      "xip": "all",
+      "stack0": "8192",
+      "stack1": "2048",
+      "test": {
+        "kind": "unit",
+        "timeout": "400",
+        "host": "tools/wl/test_https.py",
+        "note": "two boards: the IDF peer runs the AP, an HTTPS client and an HTTPS server (certificates from tools/wl/pki)"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/bod_probe",
+      "name": "bod_probe",
+      "target": "components_soc_test_apps_bod_probe",
+      "desc": "Brownout probe (built with NDF_BROWNOUT=0: nothing of ours touches the detector): the power-on state of the BOD threshold (analog, regi2c 0x61 reg 5) and of...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/bod_reset",
+      "name": "bod_reset",
+      "target": "components_soc_test_apps_bod_reset",
+      "desc": "Brownout hardware reset mode: boot counter and the raw reset cause of every boot in RTC no-init memory (written first thing, before anything else can reset the chip),...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/bod_test",
+      "name": "bod_test",
+      "target": "components_soc_test_apps_bod_test",
+      "desc": "Brownout detector: at the default level (7, 2.44 V) it must stay quiet for 5 s; at level 1 (3.30 V, about this board's supply) it reports a low supply -> interrupt ->...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/boot_time",
+      "name": "boot_time",
+      "target": "components_soc_test_apps_boot_time",
+      "desc": "Boot time, reset -> main, measured with the RTC timer (keeps counting through the reset): bench/boot/rtc_boot.h, the same code as the IDF sibling bench/idf_boot.",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/crash_test",
+      "name": "crash_test",
+      "target": "components_soc_test_apps_crash_test",
+      "desc": "Crash handling over real restarts (NDF_PANIC_RESTART): step 0 dies on an illegal instruction, step 1 smashes a stack canary (-fstack-protector-strong), step 2 masks...",
+      "test": {
+        "kind": "unit",
+        "pass": "crash_test done",
+        "timeout": "120",
+        "note": "resets itself 3 times (illegal instruction, stack canary, interrupt watchdog)",
+        "allow": "PANIC"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/efuse_dump",
+      "name": "efuse_dump",
+      "target": "components_soc_test_apps_efuse_dump",
+      "desc": "Every eFuse field of ESP-IDF's table, by name, value (fields > 32 bits as hex bytes).",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/mem_test",
+      "name": "mem_test",
+      "target": "components_soc_test_apps_mem_test",
+      "desc": "Memory map: RTC_DATA/BSS/NOINIT semantics over a software reset; heap regions (internal + PSRAM), capability allocation, malloc placement, data integrity, speed...",
+      "test": {
+        "kind": "unit",
+        "pass": "mem_test PASS done"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/memprot_exec",
+      "name": "memprot_exec",
+      "target": "components_soc_test_apps_memprot_exec",
+      "desc": "Memory protection: jump into data (a \"ret.n\" placed in a DRAM buffer, called at its IRAM alias).",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/memprot_test",
+      "name": "memprot_test",
+      "target": "components_soc_test_apps_memprot_test",
+      "desc": "Memory protection: stores into code through the IRAM address and the DRAM alias are blocked and reported (callback: bus, address, write); data stores above the split...",
+      "test": {
+        "kind": "unit",
+        "pass": "memprot_test PASS done"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/memprot_unit",
+      "name": "memprot_unit",
+      "target": "components_soc_test_apps_memprot_unit",
+      "desc": "locked memory protection refuses vector patching",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/panic_halt_test",
+      "name": "panic_halt_test",
+      "target": "components_soc_test_apps_panic_halt_test",
+      "desc": "Default panic policy (NDF_PANIC_RESTART 0) halts: after a fault the interrupt watchdog must not reset the chip.",
+      "test": {
+        "kind": "unit",
+        "pass": "panic_halt_test: fault",
+        "timeout": "10",
+        "note": "after a fault the board must stay halted: the pass line may appear only once",
+        "allow": "PANIC",
+        "quiet": "8"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/pm_test",
+      "name": "pm_test",
+      "target": "components_soc_test_apps_pm_test",
+      "desc": "DFS: pm_config(240, 80); lock -> 240 MHz, unlock -> 80 MHz (CPU clock measured against the system timer); lock and unlock cost (cycles at the start clock); console...",
+      "test": {
+        "kind": "unit",
+        "pass": "pm_test PASS done"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/rtcboot_test",
+      "name": "rtcboot_test",
+      "target": "components_soc_test_apps_rtcboot_test",
+      "desc": "Does a software system reset follow RTC_CNTL_PROCPU_STAT_VECTOR_SEL (TRM 10.6) and start the CPU at 0x50000000 (RTC slow memory) without the ROM? Run 1: install...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/rtcclk_test",
+      "name": "rtcclk_test",
+      "target": "components_soc_test_apps_rtcclk_test",
+      "desc": "RTC slow clock: calibration (timer group 0) against the RTC timer counted over CPU time, switch to 8 MHz/256 and back, 32 kHz crystal start on a board without one...",
+      "test": {
+        "kind": "unit",
+        "pass": "rtcclk_test PASS done"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/sleep_light_test",
+      "name": "sleep_light_test",
+      "target": "components_soc_test_apps_sleep_light_test",
+      "desc": "Light sleep bring-up, safe by construction: - an RTC watchdog (chip reset, 8 s, never fed, runs in sleep) is armed before the first sleep: whatever happens the chip...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/sleep_test",
+      "name": "sleep_test",
+      "target": "components_soc_test_apps_sleep_test",
+      "desc": "Deep sleep: timer wake after 500 ms (measured with the RTC timer through the sleep), RTC_DATA kept, wake cause; then EXT1 wake on a pin already at the wake level...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/sys_test",
+      "name": "sys_test",
+      "target": "components_soc_test_apps_sys_test",
+      "desc": "Ring buffer, async DMA copy, watchdog and panic report.",
+      "test": {
+        "kind": "unit",
+        "pass": "=== ALL PASS \\(0 failures\\) ===",
+        "timeout": "120",
+        "note": "three boots: ring buffer, async DMA, watchdog, fault + restart",
+        "allow": "PANIC"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/ulp_test",
+      "name": "ulp_test",
+      "target": "components_soc_test_apps_ulp_test",
+      "desc": "ULP-RISC-V: load bench/ulp/ulp_count (90 B), run it every 10 ms for 1 s: the counter it increments must reach ~100, its magic must appear, the mailbox (0x208 -> 0x20C...",
+      "test": {
+        "kind": "unit",
+        "pass": "ulp_test PASS done"
+      }
+    },
+    {
+      "path": "components/soc/test_apps/xip_test",
+      "name": "xip_test",
+      "target": "components_soc_test_apps_xip_test",
+      "desc": "Code from flash (XIP) test and benchmark. 1.",
+      "test": {
+        "kind": "bench",
+        "pass": "done"
+      }
+    },
+    {
+      "path": "components/tls/test_apps/tls_unit",
+      "name": "tls_unit",
+      "target": "components_tls_test_apps_tls_unit",
+      "desc": "TLS 1.3 on the board's own crypto engines: known answers, X.509, a client and a server engine talking in memory (150 KB each way), timings",
+      "components": [
+        "tls"
+      ],
+      "xip": "all",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "components/wifi/test_apps/ap_unit",
+      "name": "ap_unit",
+      "target": "components_wifi_test_apps_ap_unit",
+      "desc": "the esp-ndf access point (open and WPA2) with its DHCP server and lwIP, against the IDF station on the peer board (tools/wl/test_ap.py)",
+      "components": [
+        "wifi",
+        "lwip",
+        "net",
+        "tls"
+      ],
+      "extra_includes": [
+        "components/drivers/rf",
+        "components/lwip/include"
+      ],
+      "xip": "all",
+      "stack0": "8192",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "600",
+        "host": "tools/wl/test_ap.py",
+        "note": "two boards: the IDF peer runs the station (and the BOX-3 may sniff)"
+      }
+    },
+    {
+      "path": "components/wifi/test_apps/sta_unit",
+      "name": "sta_unit",
+      "target": "components_wifi_test_apps_sta_unit",
+      "desc": "Wi-Fi station (scan, join, data) against the IDF AP on the BOX-3 (line commands; tools/wl/test_sta.py)",
+      "components": [
+        "wifi"
+      ],
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "150",
+        "host": "tools/wl/test_sta.py",
+        "note": "two boards: the IDF peer (BOX-3) runs the access point"
+      }
+    },
+    {
+      "path": "components/wifi/test_apps/wpa_unit",
+      "name": "wpa_unit",
+      "target": "components_wifi_test_apps_wpa_unit",
+      "desc": "WPA2 primitives against vectors from an independent implementation (tools/wl/wpa_vectors.py)",
+      "components": [
+        "wifi"
+      ],
+      "xip": "all",
+      "unit_main": true,
+      "test": {
+        "kind": "unit",
+        "board": "devkit"
+      }
+    },
+    {
+      "path": "examples/bluetooth/ble_adv",
+      "name": "ble_adv",
+      "target": "examples_bluetooth_ble_adv",
+      "desc": "Hardware BLE advertising, no vendor code: the S3's link-layer core sends ADV_NONCONN_IND (CRC, whitening, GFSK by the hardware) on channel 37 every 20 ms; the CPU...",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/bluetooth/ble_central",
+      "name": "ble_central",
+      "target": "examples_bluetooth_ble_central",
+      "desc": "the esp-ndf device as BLE central: initiates a connection to an advertiser, then runs the GATT client (components/ble_host)",
+      "components": [
+        "ble_host"
+      ],
+      "extra_includes": [
+        "components/drivers/rf",
+        "examples/bluetooth/ble_gattc"
+      ],
+      "xip": "all",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "150",
+        "host": "tools/wl/test_central.py",
+        "note": "two boards: the IDF peripheral (PEER) hosts the GATT server we query"
+      }
+    },
+    {
+      "path": "examples/bluetooth/ble_conn",
+      "name": "ble_conn",
+      "target": "examples_bluetooth_ble_conn",
+      "desc": "BLE peripheral on the S3's own link layer, no vendor code: connectable advertising, the connection (CONNECT_IND, CSA#1 hopping, LL control by ble_hw_ll_control) and a...",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/bluetooth/ble_gattc",
+      "name": "ble_gattc",
+      "target": "examples_bluetooth_ble_gattc",
+      "desc": "GATT client over the connection a central opened to us (components/ble_host)",
+      "components": [
+        "ble_host"
+      ],
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "90",
+        "host": "tools/wl/test_gattc.py",
+        "note": "two boards: the IDF central also hosts the GATT server we query"
+      }
+    },
+    {
+      "path": "examples/bluetooth/ble_gatts",
+      "name": "ble_gatts",
+      "target": "examples_bluetooth_ble_gatts",
+      "desc": "GATT server on the S3 link layer (components/ble_host)",
+      "components": [
+        "ble_host"
+      ],
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "600",
+        "host": "tools/wl/test_gatts.py",
+        "note": "two boards: the IDF peer (BOX-3) is the GATT client"
+      }
+    },
+    {
+      "path": "examples/bluetooth/ble_gatts_multi",
+      "name": "ble_gatts_multi",
+      "target": "examples_bluetooth_ble_gatts_multi",
+      "desc": "the GATT server of ble_gatts with two links at once (ble_hw_adv_multi)",
+      "components": [
+        "ble_host"
+      ],
+      "extra_includes": [
+        "components/drivers/rf",
+        "examples/bluetooth/ble_gatts"
+      ],
+      "xip": "all",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "240",
+        "host": "tools/wl/test_gatts_multi.py",
+        "note": "three boards: the two IDF centrals (PEER and BOX3, peer image) connect to us at once"
+      }
+    },
+    {
+      "path": "examples/bluetooth/ble_multi",
+      "name": "ble_multi",
+      "target": "examples_bluetooth_ble_multi",
+      "desc": "the esp-ndf device as BLE central with two links at once (components/ble_host, ble_hw links 0 and 1)",
+      "components": [
+        "ble_host"
+      ],
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096",
+      "test": {
+        "kind": "unit",
+        "timeout": "240",
+        "host": "tools/wl/test_multi.py",
+        "note": "three boards: two IDF peripherals (PEER and BOX3, both with the peer image) host the GATT servers we connect to"
+      }
+    },
+    {
+      "path": "examples/bluetooth/ble_scan",
+      "name": "ble_scan",
+      "target": "examples_bluetooth_ble_scan",
+      "desc": "Hardware BLE scan, no vendor code: our PHY init, then the S3's own link-layer core receives advertising PDUs on channel 37 by itself (demodulation, access address,...",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/bluetooth/ble_sniff",
+      "name": "ble_sniff",
+      "target": "examples_bluetooth_ble_sniff",
+      "desc": "advertising-channel sniffer (CONNECT_IND / SCAN_REQ with all bytes) on the S3's own link layer",
+      "components": [
+        "ble_host"
+      ],
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096"
+    },
+    {
+      "path": "examples/box3/box3_audio",
+      "name": "box3_audio",
+      "target": "examples_box3_box3_audio",
+      "desc": "BOX-3 speaker: ES8311 codec (I2C 0x18) fed by I2S0 as master, MCLK = 256 fs."
+    },
+    {
+      "path": "examples/box3/box3_i2c",
+      "name": "box3_i2c",
+      "target": "examples_box3_box3_i2c",
+      "desc": "BOX-3 internal I2C bus scan (SCL 18, SDA 8, board pull-ups) at 100 k and 400 k."
+    },
+    {
+      "path": "examples/box3/box3_lcd",
+      "name": "box3_lcd",
+      "target": "examples_box3_box3_lcd",
+      "desc": "ESP32-S3-BOX-3 display demo: color bars, gradient, moving block."
+    },
+    {
+      "path": "examples/box3/box3_mic",
+      "name": "box3_mic",
+      "target": "examples_box3_box3_mic",
+      "desc": "BOX-3 microphones end to end: ES8311 plays 1 kHz through the speaker while the ES7210 (I2C 0x40) records MIC1/MIC2 on I2S0 RX (full duplex with the speaker TX: MCLK..."
+    },
+    {
+      "path": "examples/box3/box3_touch",
+      "name": "box3_touch",
+      "target": "examples_box3_box3_touch",
+      "desc": "BOX-3 GT911 touch controller: id, resolution, report reads (touch the screen to see points)."
+    },
+    {
+      "path": "examples/rf/rf_154",
+      "name": "rf_154",
+      "target": "examples_rf_rf_154",
+      "desc": "4.3: transmit an IEEE 802.15.4 O-QPSK frame as a DAC waveform (rf.h: rf_154_build + rf_tx_play).",
+      "stack0": "8192",
+      "stack1": "4096"
+    },
+    {
+      "path": "examples/rf/rf_cal",
+      "name": "rf_cal",
+      "target": "examples_rf_rf_cal",
+      "desc": "rf_cal: the calibration store, driven by line commands (tools/rf/rf_cal_test.py). open | close | erase | tone khz offset_khz | dcres (RX DC residual at gain indices...",
+      "stack1": "4096"
+    },
+    {
+      "path": "examples/rf/rf_pkt",
+      "name": "rf_pkt",
+      "target": "examples_rf_rf_pkt",
+      "desc": "rf_pkt: the hardware packet engine (rf.h) driven by line commands, for tools/rf/rf_pkt_test.py (two boards). send mhz rate sync flags len count     payload 00 01 02 ...;...",
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack0": "7168",
+      "stack1": "1024"
+    },
+    {
+      "path": "examples/rf/rf_selfcap",
+      "name": "rf_selfcap",
+      "target": "examples_rf_rf_selfcap",
+      "desc": "receive while transmitting on one board (docs/RF_PAUSED.md list 2 item 5); tools/rf/rf_selfcap.py",
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack0": "8192",
+      "stack1": "1024"
+    },
+    {
+      "path": "examples/rf/rf_test",
+      "name": "rf_test",
+      "target": "examples_rf_rf_test",
+      "desc": "Blob-free radio on esp-ndf: our PHY init (replay), PLL, receive with the dump engine at forced gains, then DAC playback + capture together.",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf/rf_wifi",
+      "name": "rf_wifi",
+      "target": "examples_rf_rf_wifi",
+      "desc": "4.2: raw 802.11 over the Wi-Fi MAC from our own code (rf.h: rf_wifi_*), no vendor stack.",
+      "stack0": "8192",
+      "stack1": "4096"
+    },
+    {
+      "path": "examples/rf/rfctl",
+      "name": "rfctl",
+      "target": "examples_rf_rfctl",
+      "desc": "rfctl: the radio driven by line commands over the console, for host-scripted measurements (tools/rf/rfhost.py).",
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096"
+    },
+    {
+      "path": "examples/rf/rfctl_uart",
+      "name": "rfctl_uart",
+      "target": "examples_rf_rfctl_uart",
+      "desc": "rfctl_uart",
+      "extra_includes": [
+        "components/drivers/rf"
+      ],
+      "xip": "all",
+      "stack1": "4096"
+    },
+    {
+      "path": "examples/rf_lab/rf_afc",
+      "name": "rf_afc",
+      "target": "examples_rf_lab_rf_afc",
+      "desc": "AFC: lock our LO to a reference transmitter (D0: tone at LO 2437 MHz + 2 MHz) with the public RF API."
+    },
+    {
+      "path": "examples/rf_lab/rf_dma",
+      "name": "rf_dma",
+      "target": "examples_rf_lab_rf_dma",
+      "desc": "A.4: moving the IQ stream out of the dump banks with GDMA while the engine runs.",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_dumpinfo",
+      "name": "rf_dumpinfo",
+      "target": "examples_rf_lab_rf_dumpinfo",
+      "desc": "Dump engine limits: capture rate per control-bit combination (time to done for n words), playback position registers, config-register effects.",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_hop",
+      "name": "rf_hop",
+      "target": "examples_rf_lab_rf_hop",
+      "desc": "Retune speed: full rf_pll_set_khz vs rf_pll_hop with a cached cap, and the LO settling seen over the air.",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_modem",
+      "name": "rf_modem",
+      "target": "examples_rf_lab_rf_modem",
+      "desc": "Bench: map the BT modem block (0x60011000) below the BLE link layer.",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_ota",
+      "name": "rf_ota",
+      "target": "examples_rf_lab_rf_ota",
+      "desc": "Over-the-air check of our transmit path, two boards at 2437 MHz.",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_ota_uart",
+      "name": "rf_ota_uart",
+      "target": "examples_rf_lab_rf_ota_uart",
+      "desc": "rf_ota_uart",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_probe",
+      "name": "rf_probe",
+      "target": "examples_rf_lab_rf_probe",
+      "desc": "Capture while the DAC plays: where does the capture data go?",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_range",
+      "name": "rf_range",
+      "target": "examples_rf_lab_rf_range",
+      "desc": "PLL tuning range (700 MHz .. 3.4 GHz) and the RC calibration code read back after init.",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_state",
+      "name": "rf_state",
+      "target": "examples_rf_lab_rf_state",
+      "desc": "Persistent-state hunt: snapshot RTC_CNTL, SENS and every analog register (blocks 0x61..0x6D, regs 0..0x3F) after our init + TX on, then do an RTC_CNTL system reset...",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_state_uart",
+      "name": "rf_state_uart",
+      "target": "examples_rf_lab_rf_state_uart",
+      "desc": "Persistent-state hunt: snapshot RTC_CNTL, SENS and every analog register (blocks 0x61..0x6D, regs 0..0x3F) after our init + TX on, then do an RTC_CNTL system reset...",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/rf_lab/rf_txsweep",
+      "name": "rf_txsweep",
+      "target": "examples_rf_lab_rf_txsweep",
+      "desc": "TX gain-row field sweep, measured over the air.",
+      "extra_includes": [
+        "components/drivers/rf"
+      ]
+    },
+    {
+      "path": "examples/storage/storage",
+      "name": "storage",
+      "target": "examples_storage_storage",
+      "desc": "Storage stack in one place: NVS (boot counter + calibration blob), FAT on wear-levelled flash and SPIFFS, both reached through the VFS."
+    },
+    {
+      "path": "examples/system/bench",
+      "name": "bench",
+      "target": "examples_system_bench",
+      "desc": "Benchmark on esp-ndf: 20 kHz loop on both cores, 10 kHz TIMG0 ISR on core 0, 1 kHz USB telemetry."
+    },
+    {
+      "path": "examples/system/rtc_hold",
+      "name": "rtc_hold",
+      "target": "examples_system_rtc_hold",
+      "desc": "Keep an output (GPIO4, e.g. a motor driver enable) high through a full system reset with an RTC pad hold; the rebooted firmware takes it over and drives it low 300 ms..."
+    },
+    {
+      "path": "examples/system/sysinfo",
+      "name": "sysinfo",
+      "target": "examples_system_sysinfo",
+      "desc": "System info + configuration check: the banner (NDF_BOOT_BANNER) prints before main(); here we confirm the overrides took effect.",
+      "stack0": "8192",
+      "stack1": "8192"
+    },
+    {
+      "path": "examples/usb/usb_cdc",
+      "name": "usb_cdc",
+      "target": "examples_usb_usb_cdc",
+      "desc": "USB OTG full-speed CDC-ACM device test (usb.h)."
+    },
+    {
+      "path": "examples/usb/usb_msc",
+      "name": "usb_msc",
+      "target": "examples_usb_usb_msc",
+      "desc": "USB mass storage: a 128 KB RAM disk formatted FAT (serial 1234-ABCD) with HELLO.TXT, served for an OTG window of `secs` seconds on \"msc <secs>\"; \"hid <secs>\" runs a..."
+    },
+    {
+      "path": "tests/runtime_test",
+      "name": "runtime_test",
+      "target": "tests_runtime_test",
+      "desc": "Runtime pieces through the on-device test runner: events (ISR, other core, overflow), the command line, cooperative tasks; timings next to the IDF sibling...",
+      "test": {
+        "kind": "unit",
+        "note": "after the tests it stays on the interactive command line (tools/repl_test.py)"
+      }
+    },
+    {
+      "path": "tests/soak",
+      "name": "soak",
+      "target": "tests_soak",
+      "desc": "Long-run soak: one round = SHA-256 of 64 KB (hardware, compared with round 0), AES-256-GCM round trip of 16 KB, PSRAM 4 MB pattern (new seed each round), FAT...",
+      "test": {
+        "kind": "manual",
+        "note": "needs wiring, a scope, a second board or a host script: see the source comment"
+      }
+    },
+    {
+      "path": "tests/stress",
+      "name": "stress",
+      "target": "tests_stress",
+      "desc": "DMA + interrupt stress, 60 s, data checked on every transfer.",
+      "test": {
+        "kind": "unit",
+        "pass": "stress PASS done",
+        "timeout": "100",
+        "note": "60 s: UART DMA loopback + SPI slave/master + GDMA + 20 kHz timer + core 1; wiring docs/WIRING.md"
+      }
+    },
+    {
+      "path": "tests/wl_selftest",
+      "name": "wl_selftest",
+      "target": "tests_wl_selftest",
+      "desc": "two-board harness (TEST_HOST) and optional COMPONENTS",
+      "components": [
+        "ble_host"
+      ],
+      "test": {
+        "kind": "unit",
+        "timeout": "60",
+        "host": "tools/wl/selftest.py",
+        "note": "needs both boards connected"
+      }
+    }
+  ]
+}
