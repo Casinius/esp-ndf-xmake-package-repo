@@ -17,8 +17,9 @@ xmake run             # flash, then the serial console
 ```
 
 This is phase **P1 (skeleton)**: one template (`ndf.blink`) and one verified
-acceptance project (`tests/projects/sysinfo`).  The per-example port is the
-next phase, see [Not ported yet](#not-ported-yet).
+acceptance project (`tests/projects/sysinfo`), plus the first batch of ported
+applications (see [Ported examples](#ported-examples)).  What is still missing
+is listed under [Not ported yet](#not-ported-yet).
 
 ## Layout
 
@@ -111,6 +112,9 @@ target("myapp")
 | `xip` | `off`, `lib` (SDK libraries from flash), `all` (also app, lwip, wifi, ...) | `lib` |
 | `stack0`, `stack1` | core 0 / core 1 stack in bytes | `16384` |
 | `defs` | extra compiler defines, e.g. `{"-DNDF_FOO=1"}` | `{}` |
+| `extra_includes` | extra include directories: absolute, else relative to the project when it has that directory, else relative to the SDK root (e.g. `{"components/drivers/rf"}`) | `{}` |
+| `rf_banks` | SRAM bank bitmask the RF dump engine may select (`0..7`, bit0..bit2 = banks 0..2) | `7` |
+| `parts` | partition table CSV (the SDK's `tools/partitions.csv` when not set) | SDK default |
 | `unit_main` | link the generic unit-test `main()` (`xmake/unit_main.c`) | `false` |
 | `cpp` | a C++ application (adds `components/lib/cxx/cxx.cpp`) | auto-detected |
 
@@ -223,12 +227,47 @@ in-tree `irq_latency` images were unchanged after a clean rebuild.
   partition table at `part_table_addr` (the tree flashes it only with
   `xmake partition`).
 
+## Ported examples
+
+Batch 1 of the per-application port.  `tests/projects/<name>/` holds a
+self-contained copy of the application (its `*.c`/`*.S`/`*.cpp`,
+`ndf_config.h` and `app.cfg` when it has them — no symlink into the SDK) and an
+`xmake.lua` in the shape of the sysinfo acceptance project.  The parameters are
+the fields of the application's `apps.json` entry.
+
+```sh
+# in-tree oracle, clean
+cd ndf-xm/<app> && rm -rf build && xmake -j8
+
+# the external project
+rm -rf /tmp/ndf-<name> && cp -r ndf-xm/addon/tests/projects/<name> /tmp/ndf-<name>
+cd /tmp/ndf-<name>
+NDF_SDK_DIR=/path/to/ndf-xm xmake f --board=devkit -c
+NDF_SDK_DIR=/path/to/ndf-xm xmake
+for f in app.bin loader.bin rtcboot.bin xip.bin ota.bin; do
+    cmp build/$f /path/to/ndf-xm/<app>/build/$f
+done
+```
+
+| Project | Source app | Rule parameters | `cmp` app / loader / rtcboot / xip / ota |
+|---|---|---|---|
+| `rtc_hold` | `examples/system/rtc_hold` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `ble_gatts` | `examples/bluetooth/ble_gatts` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `rf_pkt` | `examples/rf/rf_pkt` | `xip = "all", stack0 = 7168, stack1 = 1024, rf_banks = 6, extra_includes = {"components/drivers/rf"}` (plus the copied `app.cfg` and `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
+| `cpp_test` | `components/lib/test_apps/cpp_test` | `cpp = true` (no `unit_main`: the application defines its own `main()`) | 0 / 0 / 0 / 0 / 0 |
+
+`cpp = true` makes the rule compile `components/lib/cxx/cxx.cpp` and pass the
+engine's C++ flags (`-std=gnu++17 -fno-exceptions -fno-rtti
+-fno-threadsafe-statics -fno-use-cxa-atexit`) — the same lists the in-tree
+build uses.
+
 ## Not ported yet
 
 - `packages/e/esp-ndf` (toolchain kind: `xtensa-esp-elf`, `esptool`,
   `esp-ndf-sdk`) and `packages/e/esp-ndf-sdk` (`NDF_SDK_DIR` payload), so the
   addon is installed locally and the SDK is found through `$NDF_SDK_DIR`.
-- Templates `ndf.unit`, `ndf.ble`, `ndf.wifi`; the per-example port.
+- Templates `ndf.unit`, `ndf.ble`, `ndf.wifi`; the application ports beyond
+  batch 1 (the BLE/RF/box3/usb/storage groups of `apps.json`).
 - Namespaced tools: `menuconfig`, `partition`, `backtrace` (options are
   `xmake l @addon/esp-ndf/...`, or a plugin with a unique name like
   `ndf-partition`).

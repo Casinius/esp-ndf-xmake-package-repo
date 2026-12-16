@@ -3,8 +3,9 @@
 -- resolve the configuration of the current target and drive the SDK engine
 --
 -- The rule parameters are the fields of an apps.json entry (components, xip,
--- stack0/stack1, defs, unit_main, cpp), the xmake f options are the build
--- switches (board, xip, stack0/stack1, no-accel, ...), and <project>/app.cfg
+-- stack0/stack1, defs, extra_includes, rf_banks, parts, unit_main, cpp), the
+-- xmake f options are the build switches (board, xip, stack0/stack1,
+-- no-accel, ...), and <project>/app.cfg
 -- is the menuconfig file the tree also reads.  The SDK engine
 -- (xmake/engine.lua in $NDF_SDK_DIR) builds the target from the resolved
 -- table, so an external project and the in-tree build share the same code.
@@ -89,6 +90,7 @@ function configure(target)
         stack0     = p.stack0,
         stack1     = p.stack1,
         defs       = p.defs,
+        extra_includes = p.extra_includes,
         unit_main  = p.unit_main,
         cpp        = p.cpp,
         flash_mode = p.flash_mode or boardinfo.flash_mode,

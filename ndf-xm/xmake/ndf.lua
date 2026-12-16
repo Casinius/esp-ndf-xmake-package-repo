@@ -1118,7 +1118,8 @@ end
 --            {dir = <project>, sdk_dir = <sdk>, bindir = <xtensa>/bin,
 --             esptool = <esptool>, components = {"ble_host"}, xip = "all",
 --             stack0 = 4096, stack1 = 4096, defs = {"-DFOO"},
---             unit_main = false, cpp = false,
+--             extra_includes = {"components/drivers/rf"}, rf_banks = 6,
+--             parts = <partitions.csv>, unit_main = false, cpp = false,
 --             flash_mode = "dio", xip_addr = "0x300000", ...}
 function engine_configure(target, opt)
     opt = opt or {}
@@ -1152,8 +1153,11 @@ function engine_configure(target, opt)
     end
     for _, d in ipairs(list_of(opt.defs)) do table.insert(cfg.defs, d) end
     for _, c in ipairs(list_of(opt.components)) do table.insert(cfg.components, c) end
+    for _, inc in ipairs(list_of(opt.extra_includes)) do table.insert(cfg.extra_includes, inc) end
     if opt.unit_main then cfg.unit_main = true end
     if opt.cpp then cfg.cpp = true end
+    if opt.boot_trace ~= nil then cfg.boot_trace = truthy(opt.boot_trace) end
+    if opt.parts ~= nil then cfg.parts = tostring(opt.parts) end
 
     -- the application's own C++ sources need components/lib/cxx/cxx.cpp
     if not cfg.cpp then
