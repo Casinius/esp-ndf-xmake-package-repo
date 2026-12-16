@@ -229,11 +229,12 @@ in-tree `irq_latency` images were unchanged after a clean rebuild.
 
 ## Ported examples
 
-Batch 1 of the per-application port.  `tests/projects/<name>/` holds a
-self-contained copy of the application (its `*.c`/`*.S`/`*.cpp`,
-`ndf_config.h` and `app.cfg` when it has them — no symlink into the SDK) and an
-`xmake.lua` in the shape of the sysinfo acceptance project.  The parameters are
-the fields of the application's `apps.json` entry.
+Batches 1 and 2 of the per-application port.  `tests/projects/<name>/` holds a
+self-contained copy of the application (its `*.c`/`*.S`/`*.cpp`, the headers it
+includes from its own directory, `ndf_config.h` and `app.cfg` when it has them —
+no symlink into the SDK) and an `xmake.lua` in the shape of the sysinfo
+acceptance project.  The parameters are the fields of the application's
+`apps.json` entry.
 
 ```sh
 # in-tree oracle, clean
@@ -255,6 +256,18 @@ done
 | `ble_gatts` | `examples/bluetooth/ble_gatts` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
 | `rf_pkt` | `examples/rf/rf_pkt` | `xip = "all", stack0 = 7168, stack1 = 1024, rf_banks = 6, extra_includes = {"components/drivers/rf"}` (plus the copied `app.cfg` and `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
 | `cpp_test` | `components/lib/test_apps/cpp_test` | `cpp = true` (no `unit_main`: the application defines its own `main()`) | 0 / 0 / 0 / 0 / 0 |
+| `ble_adv` | `examples/bluetooth/ble_adv` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `ble_central` | `examples/bluetooth/ble_central` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf", "examples/bluetooth/ble_gattc"}` | 0 / 0 / 0 / 0 / 0 |
+| `ble_conn` | `examples/bluetooth/ble_conn` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `ble_gattc` | `examples/bluetooth/ble_gattc` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf"}` (plus the copied `client.h`) | 0 / 0 / 0 / 0 / 0 |
+| `ble_gatts_multi` | `examples/bluetooth/ble_gatts_multi` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf", "ble_gatts"}` (its `#include "../ble_gatts/main.c"` is resolved by the copied `ble_gatts/main.c`) | 0 / 0 / 0 / 0 / 0 |
+| `ble_multi` | `examples/bluetooth/ble_multi` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `ble_scan` | `examples/bluetooth/ble_scan` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `ble_sniff` | `examples/bluetooth/ble_sniff` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `usb_cdc` | `examples/usb/usb_cdc` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `usb_msc` | `examples/usb/usb_msc` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `storage` | `examples/storage/storage` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `bench` | `examples/system/bench` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
 
 `cpp = true` makes the rule compile `components/lib/cxx/cxx.cpp` and pass the
 engine's C++ flags (`-std=gnu++17 -fno-exceptions -fno-rtti
@@ -267,7 +280,7 @@ build uses.
   `esp-ndf-sdk`) and `packages/e/esp-ndf-sdk` (`NDF_SDK_DIR` payload), so the
   addon is installed locally and the SDK is found through `$NDF_SDK_DIR`.
 - Templates `ndf.unit`, `ndf.ble`, `ndf.wifi`; the application ports beyond
-  batch 1 (the BLE/RF/box3/usb/storage groups of `apps.json`).
+  batch 2 (the rf/rf_lab and box3 groups of `apps.json`).
 - Namespaced tools: `menuconfig`, `partition`, `backtrace` (options are
   `xmake l @addon/esp-ndf/...`, or a plugin with a unique name like
   `ndf-partition`).
