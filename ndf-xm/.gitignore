@@ -18,3 +18,4 @@ bench/idf_littlefs/components/
 .superpowers/
 .xmake/
 build-noaccel/
+compile_commands.json
