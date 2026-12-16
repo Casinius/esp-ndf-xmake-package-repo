@@ -16,10 +16,11 @@ xmake install         # flash
 xmake run             # flash, then the serial console
 ```
 
-This is phase **P1 (skeleton)**: one template (`ndf.blink`) and one verified
-acceptance project (`tests/projects/sysinfo`), plus the ported applications of
-batches 1 to 3 (see [Ported examples](#ported-examples)).  What is still missing
-is listed under [Not ported yet](#not-ported-yet).
+This is phase **P1 (skeleton)**: one template (`ndf.blink`), the acceptance
+project (`tests/projects/sysinfo`) and the 40 ported applications of batches 1
+to 4 (see [Ported examples](#ported-examples)), plus the suite that rebuilds
+and compares all of them (`tests/run.sh`, see [Test suite](#test-suite)).  What
+is still missing is listed under [Not ported yet](#not-ported-yet).
 
 ## Layout
 
@@ -31,7 +32,9 @@ src/includes/config/xmake.lua      the options (`@addon/esp-ndf/config`)
 src/includes/ndf/xmake.lua         compatibility alias of includes/config
 src/modules/private/               board table, toolchain/esptool lookup, the rule driver
 src/templates/c/ndf/blink/         xmake create -t ndf.blink
-tests/projects/sysinfo/            acceptance project (copy of examples/system/sysinfo)
+tests/projects/<name>/             a ported application (self-contained: sources + xmake.lua)
+tests/projects.tsv                 the manifest: <name> <TAB> <path in the SDK>, sorted
+tests/run.sh                       the suite: oracle, external build, cmp of the images
 ```
 
 The rule does not reimplement the build: it configures the target through
@@ -229,7 +232,7 @@ in-tree `irq_latency` images were unchanged after a clean rebuild.
 
 ## Ported examples
 
-Batches 1 to 3 of the per-application port.  `tests/projects/<name>/` holds a
+Batches 1 to 4 of the per-application port.  `tests/projects/<name>/` holds a
 self-contained copy of the application (its `*.c`/`*.S`/`*.cpp`, the headers it
 includes from its own directory, `ndf_config.h` and `app.cfg` when it has them —
 no symlink into the SDK) and an `xmake.lua` in the shape of the sysinfo
@@ -287,6 +290,11 @@ done
 | `rf_state` | `examples/rf_lab/rf_state` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
 | `rf_state_uart` | `examples/rf_lab/rf_state_uart` | `extra_includes = {"components/drivers/rf"}` (plus the copied `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
 | `rf_txsweep` | `examples/rf_lab/rf_txsweep` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `box3_audio` | `examples/box3/box3_audio` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `box3_i2c` | `examples/box3/box3_i2c` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `box3_lcd` | `examples/box3/box3_lcd` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `box3_mic` | `examples/box3/box3_mic` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `box3_touch` | `examples/box3/box3_touch` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
 
 Batch 3 is the RF group: the seven `examples/rf` applications of this table
 (`rf_pkt` came with batch 2) and the twelve `examples/rf_lab` ones.  They keep
@@ -298,18 +306,70 @@ new rule parameter: `app.cfg`, `ndf_config.h`, the small stacks and the
 so the sibling's `main.c` is copied into a subdirectory of the same name and
 added to `extra_includes`, the trick `ble_gatts_multi` uses.
 
+Batch 4 is the BOX-3 group (`examples/box3`): five plain applications — a
+single `main.c`, no `app.cfg`, no `ndf_config.h`, no rule parameters — so they
+are the simplest ports of the suite.  They are built with `--board=devkit`
+like the rest: the devkit and box3 boards share every image parameter (boot
+addresses, XIP layout, partition table); only the default serial port differs,
+and nothing here flashes.
+
 `cpp = true` makes the rule compile `components/lib/cxx/cxx.cpp` and pass the
 engine's C++ flags (`-std=gnu++17 -fno-exceptions -fno-rtti
 -fno-threadsafe-statics -fno-use-cxa-atexit`) — the same lists the in-tree
 build uses.
+
+## Test suite
+
+`tests/projects.tsv` is the manifest: one line per ported application,
+`<name><TAB><path in the SDK>`, sorted by name.  All 41 projects are in it
+(the acceptance project `sysinfo`, the five originals, the twelve of batch 2,
+the nineteen RF applications and the five of the box3 group).
+
+`tests/run.sh` turns the manifest into a repeatable check.  For each line it
+
+1. rebuilds the in-tree oracle from scratch: `(cd "$SDK/$path" && rm -rf build
+   && xmake -j8)`,
+2. copies `tests/projects/<name>` to a `mktemp -d` directory outside the SDK,
+   configures it with `NDF_SDK_DIR="$SDK" xmake f --board=devkit -c` and builds
+   it with `xmake -j8`,
+3. `cmp`s `app.bin`, `loader.bin`, `rtcboot.bin`, `xip.bin` and `ota.bin`
+   against the oracle; the first difference stops the project and the run, and
+   is printed with the image name and the byte offset,
+
+then prints one line per project (`OK <name> <app.bin size>` / `FAIL …`) and a
+final `<N> projects, <M> failed`.  It never flashes, never opens the port and
+never runs `make`; the whole run takes 20–40 minutes.
+
+```sh
+cd ndf-xm/addon
+bash tests/run.sh                        # every project, oracles rebuilt
+bash tests/run.sh --no-oracle            # compare with the existing build/
+bash tests/run.sh --only 'rf_*'          # name filter (shell glob, quote it)
+bash tests/run.sh --only 'box3_*' --dry-run   # print the commands only
+NDF_SDK_DIR=/path/to/ndf-xm bash tests/run.sh  # SDK elsewhere
+```
+
+| Option | Meaning |
+|---|---|
+| `--no-oracle` | skip step 1; requires an existing `$SDK/$path/build/app.bin` |
+| `--only <pattern>` | only the names matching the shell glob |
+| `--dry-run` | print the oracle/external commands (and the paths compared) |
+| `--keep` | keep the temporary directory, with the build trees and the logs |
+| `-j <n>` | build jobs, default 8 |
+
+The temporary directory is removed on success; on a failure it is kept and its
+path printed, together with the tail of the failing log.  The exit status is 0
+only when every selected project built and matched.  `NDF_SDK_DIR` selects the
+SDK; without it the script uses the tree it lives in.
 
 ## Not ported yet
 
 - `packages/e/esp-ndf` (toolchain kind: `xtensa-esp-elf`, `esptool`,
   `esp-ndf-sdk`) and `packages/e/esp-ndf-sdk` (`NDF_SDK_DIR` payload), so the
   addon is installed locally and the SDK is found through `$NDF_SDK_DIR`.
-- Templates `ndf.unit`, `ndf.ble`, `ndf.wifi`; the application ports beyond
-  batch 3 (the box3 group of `apps.json`).
+- Templates `ndf.unit`, `ndf.ble`, `ndf.wifi`; the applications outside
+  `examples/` (the 97 `apps.json` entries under `components/*/test_apps` and
+  `tests/`).  Every `examples/` application is ported.
 - Namespaced tools: `menuconfig`, `partition`, `backtrace` (options are
   `xmake l @addon/esp-ndf/...`, or a plugin with a unique name like
   `ndf-partition`).
