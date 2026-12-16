@@ -1,137 +1,140 @@
-# Turning ndf-xm into a development package
+# Turning ndf-xm into an xmake addon (the way `esp32-devel` is built)
 
-Status: proposal (branch `ndf-sdk-package`). Nothing here is implemented yet; the point is to agree on the shape before
-building it.
+Status: revised proposal on branch `ndf-sdk-package`. The previous version (installed SDK + own CLI) is superseded: the
+`esp32-devel` addon shows the idiomatic shape, and it fits ndf-xm better.
 
-## Where the tree is today
+## How `esp32-devel` is actually implemented
 
-`ndf-xm` is a *monorepo that builds itself*:
+Two xmake-repo entries plus a payload repository:
 
-- `xmake.lua` at the root reads `apps.json`, creates one target per application (138 of them), and selects the
-  application from the current directory or `--app`;
-- per-application settings (components, xip, stacks, defines, test keys) live in `apps.json`, with `app.cfg` and
-  `ndf_config.h` as per-app overrides;
-- the SDK sources are compiled *into every application* — there is no `libndf.a`, no installed headers, no version;
-- host tooling (`tools/ndf_test.py`, `build_all.py`, `ndfconfig`, `mkpart.py`, `mkunwind.py`, …) assumes it runs from
-  inside the tree;
-- the toolchain is taken from `$HOME/.espressif/...` (with `NDF_XTENSA`/`--xtensa` overrides), esptool from PATH or the
-  xmake package.
+| Piece | Kind | What it does |
+|---|---|---|
+| `packages/e/esp32-devel` | `toolchain` | `on_load` adds deps: the cross toolchain package (`xtensa-esp-elf` / `riscv32-esp-elf`), `esptool`, and `esp32-arduino-libs` (prebuilt esp-idf libraries, one archive per chip); `on_install` sets env `ESP32_BOARD`, `ESP32_GCC_PREFIX`, `ESP32_SDK_DIR`; `on_test` runs `gcc --version` and `esptool version` |
+| `packages/e/esp32-arduino-libs` | `library` | downloads the per-chip prebuilt IDF archive, `on_install` just copies it out |
+| `addons/e/esp32-devel` | `addon` | points at github.com/xmake-addons/esp32-devel — the payload with the toolchain, the rule, the modules and the templates |
 
-That is fine for developing the SDK and its 138 applications. It is not usable as a *development package*: a user cannot
-put their own application outside the tree, cannot pin a version, and cannot `#include <ndf.h>` against an installed SDK.
-
-## The three shapes this could take
-
-### A. ESP-IDF-style SDK (recommended)
-
-A versioned, installed SDK with its own CLI, the way `idf.py` and `export.sh` work for ESP-IDF:
+The addon repository (`addon.lua` + `src/`):
 
 ```
-~/.ndf/versions/1.0.0/      xmake.lua, xmake/, components/, tools/, docs/, examples/, templates/
-~/.ndf/current -> 1.0.0
-~/.ndf/bin/ndf              the CLI
+addon.lua                      addon("esp32-devel") set_sourcedir("src") add_deps("serial-tools")
+src/toolchains/esp32/xmake.lua  cross toolchain: on_check finds <prefix>gcc in the package PATH,
+                                on_load load_cross_toolchain() + a board define
+src/rules/app/xmake.lua         on_load: kind=binary/.elf, bind toolchain and package, add sdk
+                                includes/flags/ldscripts/libs; after_build: images via esptool;
+                                on_install: flash; on_run: flash + serial monitor
+src/includes/board/xmake.lua    options board/port/baud/monitor_baud + package binding
+src/modules/private/*.lua       board table, sdk recipe reader, flasher
+src/templates/c/esp32/blink/    xmake create -t esp32.blink
 ```
+
+The user-facing contract:
 
 ```sh
-ndf new myapp --components ble_host,wifi --xip all    # template with xmake.lua + ndf.cfg + main.c
-cd myapp && ndf build && ndf flash && ndf monitor
-ndf menuconfig / ndf test / ndf partition / ndf backtrace
-ndf doctor                                            # toolchain, esptool, board, versions
-NDF_ROOT=~/.ndf/versions/1.0.0 ndf build              # pin per project, as idf.py does with IDF_PATH
+xmake addon --install esp32-devel
+xmake create -t esp32.blink -l c myapp && cd myapp
+xmake f --board=esp32c3 [--port=/dev/ttyUSB0] [--baud=921600] [--monitor_baud=115200]
+xmake            # elf + flashable images
+xmake install    # flash
+xmake run        # flash + monitor
 ```
-
-Distributed as a GitHub release tarball plus `install.sh` (checksum, `~/.ndf/versions/<ver>`, symlink swap), and later as
-an AUR/Homebrew/Nix recipe that depends on the toolchain. The build stays source-based (xmake compiles the SDK files the
-application needs), which is what the current tree already does well and keeps the `xip`/`no-accel`/`defs` matrix out of
-the packaging problem.
-
-### B. Library package (prebuilt)
-
-`libndf.a` + `include/` + a `ndf.pc`/CMake config, consumed from a normal xmake/CMake project:
 
 ```lua
-add_requires("esp-ndf 1.0.0")
-target("myapp") add_packages("esp-ndf") ...
+add_addons("esp32-devel")                       -- installed on the way, pinned in xmake-addons.lock
+includes("@addon/esp32-devel/board")            -- options + the esp32-devel package
+target("myapp")
+    add_rules("@addon/esp32-devel/app")         -- toolchain, sdk recipe, images, flashing
+    add_files("src/*.c")
 ```
 
-Tempting because the build system is already xmake (`add_requires`/`xmake-repo` entry would be natural), but the SDK is
-*configuration*, not a fixed library: `xip` (off/lib/all), `no-accel`, stack sizes, boot layout, OTA offsets and per-app
-`defs` all change the generated code, and some of it (`--defsym` stack sizes, `link.ld`, the two-stage LBEG fix, the
-loader/rtcboot images) only exists at link/image time. A prebuilt archive would have to pick a canonical configuration
-and would silently be wrong for anyone who changes one. Recommended only as an *optional* "canonical build" artifact
-(one `xip=lib`, `no-accel=n` archive) for people who accept the default configuration.
+Notable, deliberate choices in that addon (from its README/known gaps), which we should copy:
+- flashing is `xmake install` (`on_install`), not a `xmake flash` plugin — plugin names are global, so board addons would
+  collide;
+- the rule binds the toolchain and the package in `on_load` (a rule cannot declare `set_toolchains` in its description,
+  a toolchain cannot declare packages);
+- `xmake monitor` comes from the separate `serial-tools` addon, which the addon depends on;
+- the version is pinned by `xmake-addons.lock`, committed with the project.
 
-### C. Distribution package
+## What ndf-xm becomes
 
-deb/rpm/AUR/Nix package that installs A and pulls the toolchain in as a dependency. This is mostly packaging metadata on
-top of A; it makes sense once A has releases, not before.
+The same three pieces, with our engine instead of an IDF recipe:
 
-## What has to change in the tree (A)
+| Piece | Contents |
+|---|---|
+| `addons/e/esp-ndf` (payload repo) | `toolchains/ndf`, `rules/ndf`, `includes/ndf`, `modules/private/*`, `templates/c/ndf/{blink,unit,ble,wifi}` — a port of `ndf-xm/xmake/` |
+| `packages/e/esp-ndf` (`toolchain` kind) | deps: `xtensa-esp-elf`, `esptool`, `esp-ndf-sdk`; env `NDF_SDK_DIR`, `NDF_GCC_PREFIX`; `on_test` runs the compiler version and esptool |
+| `packages/e/esp-ndf-sdk` (`library` kind) | our release tarball (the SDK tree, not binaries): `components/`, `xmake/` helpers, `tools/` (mkpart, mkunwind, ndfconfig), `docs/`; sets `NDF_SDK_DIR` |
 
-1. **Applications outside the SDK.** The root `xmake.lua` must stop being the only way to define an application. Add a
-   reusable project file, e.g. `xmake/ndfapp.lua`, that an application's own `xmake.lua` includes:
+No prebuilt `libndf.a`: the build configuration (xip, no-accel, stacks, boot/OTA layout, per-app defines) is resolved at
+link time, so the SDK package ships sources and the addon compiles the files a target needs — the same way the tree does
+today. A canonical prebuilt archive can be added later as an extra artifact for people who never change the defaults.
 
-   ```lua
-   -- myapp/xmake.lua
-   NDF_ROOT = os.getenv("NDF_ROOT") or "~/.ndf/current"
-   includes(path.join(NDF_ROOT, "xmake/ndfapp.lua"))
-   ndf_app {
-       name = "myapp",
-       sources = { "*.c" },
-       components = { "ble_host", "wifi", "lwip", "net", "tls" },
-       xip = "all", stack1 = 4096,
-   }
-   ```
+The user-facing contract stays as close to `esp32-devel` as possible:
 
-   `ndf_app{}` is the same configuration code `xmake/ndf.lua` already has (`cfg_of`, flags, sources, link, images), just
-   fed from the application instead of from `apps.json`. The in-tree applications keep working through `apps.json` —
-   the two paths must produce identical images (the byte-for-byte comparison against the old make build is the test).
+```sh
+xmake addon --install esp-ndf
+xmake create -t ndf.blink -l c myapp && cd myapp
+xmake f --board=devkit --xip=all
+xmake            # app.elf, loader.bin, rtcboot.bin, app.bin, xip.bin, ota.bin, partitions.bin
+xmake install    # esptool write_flash 0x0 loader / 0x1000 rtcboot / 0x2000 app / xip_addr xip.bin
+xmake run        # flash + monitor
+```
 
-2. **A project file instead of `app.cfg` + `apps.json`.** A user project carries `ndf.cfg` (or keeps `app.cfg`): project
-   name, components, xip/stack/boot/ota settings, test keys. `apps.json` stays an SDK-internal registry for the 138
-   in-tree applications.
+```lua
+add_addons("esp-ndf")
+includes("@addon/esp-ndf/config")
+target("myapp")
+    add_rules("@addon/esp-ndf/app", {
+        components = {"ble_host"},
+        xip = "all", stack1 = 4096,
+    })
+    add_files("src/*.c")
+```
 
-3. **Version and API surface.** `NDF_VERSION` / `ndf_version.h`, semantic tags (`v1.0.0`), a short `CHANGELOG.md`, and a
-   documented stability promise for `components/include/*.h` (which parts are API, which are private). Today the public
-   headers are already separated (`components/include`), so this is mostly a policy plus a header.
+`components`, `xip`, `stack0`/`stack1`, `defs`, `unit_main`, `cpp` become rule parameters, exactly the fields an
+`apps.json` entry carries today; `board`, `port`, `baud`, `monitor_baud` are `xmake f` options as in `esp32-devel`.
 
-4. **Toolchain handling.** `ndf doctor` checks `xtensa-esp-elf` (version pinned per SDK release), `esptool`, the board
-   in `boards.json`, and xmake. Optional `ndf install-toolchain` can download Espressif's pinned tarball the way
-   `idf_tools.py` does; the alternative (require an existing ESP-IDF install) is less friendly but zero-maintenance.
-   The GPL toolchain should be downloaded, not bundled in the release tarball.
+## What has to change inside ndf-xm
 
-5. **CLI.** A thin wrapper around xmake (and the existing python tools), not a new build system: `build`, `flash`,
-   `monitor`, `run`, `test`, `menuconfig`, `partition`, `backtrace`, `doctor`, `new`, `upgrade`, `versions`. Inside an
-   application folder the wrapper is almost a pass-through — the work is templates, install/upgrade and `doctor`.
-
-6. **Templates and examples.** `ndf new` templates: minimal (`blink`), unit-test app, BLE, Wi-Fi/HTTP, RF. They are the
-   in-tree examples trimmed to an outside project; keep them generated from the tree so they cannot rot (a CI check
-   builds every template).
-
-7. **Documentation split.** `docs/BUILD.md` is already the build contract; add a user-facing `GETTING_STARTED.md` (install,
-   `ndf new`, flash, monitor) and keep internals (`TESTING.md`, `PORTING.md`, `RF_*`) where they are.
-
-8. **Release engineering.** CI builds all 138 applications plus every template against the pinned toolchain, runs the host
-   fuzzers (`security-test`), and publishes a tarball with checksums. The byte-for-byte comparison against the old make
-   build stays the regression test for the build port.
+1. **Split the engine from the registry.** `xmake/ndf.lua` already holds everything the rule needs (`configure`,
+   `prepare`, `link`, `images`, flags, source lists). Move it (plus `write_link_ld`, `images`, `esptool` resolution) into
+   modules that a rule can import, and let the in-tree `xmake.lua` drive the same rule with `apps.json` values. One
+   engine, two drivers: the 138 in-tree applications and an external project must produce byte-identical images for the
+   same settings — that stays the regression test.
+2. **Link-script object patterns.** `XIP_LIB`/`XIP_ALL` in `link.ld.in` match object paths like
+   `*build?ndf?components?lib?strtod.c.o`. SDK objects of an external project sit under the package directory, so the
+   patterns must match the tail (`*components?lib?strtod.c.o`) instead of `build?ndf`. In-tree images must not change.
+3. **The two-stage compiler inside the toolchain.** `ndf_cc.py` and the two front-end names ship in the addon; the
+   toolchain points `cc`/`cxx` at them (they lose their binary if the toolchain names them anything xmake cannot resolve
+   to `gcc`, so keep the `…-gcc`/`…-g++` suffix). `--no-accel` keeps toggling the LBEG fix as it does today.
+4. **Link script generation in the rule.** `before_link`/`on_link`: preprocess `link.ld.in` with the target's resolved
+   config (`NDF_XIP`, `NDF_RF_LOW`, stacks, boot/OTA/partition offsets, the app's `ndf_config.h`), then link with
+   `-nostdlib -T … --defsym` exactly as `xmake/ndf.lua` does now.
+5. **Images in `after_build`.** `app.bin` (esptool `elf2image`), `app_ram.elf` strip, `xip.bin`, `ota.bin`,
+   `loader.bin`, `rtcboot.bin`, `partitions.bin`, the `mkunwind.py` step and the size assertions — from the addon's lua,
+   calling the python helpers in `NDF_SDK_DIR/tools` (esptool already needs python).
+6. **Flashing and monitor.** `on_install` flashes like `esp32-devel`; `on_run` flashes and opens `serial-tools`.
+   `xmake partition` and `xmake backtrace` have no namespaced-plugin slot: options are `xmake l @addon/esp-ndf/partition`
+   or a plugin with a unique name (`ndf-partition`), and `backtrace` is just `addr2line` on `app.elf`.
+7. **menuconfig.** `ndfconfig.py` writes `<app>/ndf_config.h` and `app.cfg`; in the addon model the per-project settings
+   are rule parameters/options, so the menu should write the project's `ndf.cfg` (or the tool can be kept as an SDK tool
+   for the in-tree applications only). Decide when P2 starts; not a blocker for P0/P1.
+8. **Tooling already in xmake-repo** (nothing to package): `xtensa-esp-elf` (15.2.0 here), `esptool` (5.3.1), and the
+   `serial-tools` addon. Our toolchain must accept the package-provided PATH instead of the hardcoded
+   `$HOME/.espressif/...` (keep that as a fallback for the in-tree build).
 
 ## Roadmap
 
 | Phase | Work | Rough size |
 |---|---|---|
-| P0 | `ndf_app{}` + external-project support; one out-of-tree example built in CI; images still byte-identical in-tree | 1–2 days |
-| P1 | install layout + `install.sh` + `ndf` CLI (`new/build/flash/monitor/doctor`) + templates + first tagged release | 2–3 days |
-| P2 | `ndf.cfg` manifest, versions/`upgrade`, toolchain installer, docs split, CI matrix | 2–4 days |
-| P3 | optional canonical prebuilt archive / xmake-repo entry; distro recipes | as needed |
+| P0 | engine split; in-tree `xmake.lua` drives the new rule; link patterns fixed; images still byte-identical | 2–3 days |
+| P1 | addon repo skeleton (`addon.lua`, toolchain, rule, `includes/config`, blink template); `xmake addon --install ./repo`; build/flash/monitor on the devkit | 2–3 days |
+| P2 | `esp-ndf-sdk` + `esp-ndf` packages on xmake-repo; `NDF_SDK_DIR`; tools from the SDK payload; unit/ble/wifi templates; namespaced `partition`/`menuconfig` tools | 2–3 days |
+| P3 | publish in `xmake-addons`; CI builds every template for devkit/box3 with the pinned toolchain; `xmake-addons.lock` docs | 1–2 days |
 
 ## Open questions
 
-1. Which shape is meant by "esp32-devel": an ESP-IDF-style installed SDK with its own CLI (A), a distro package
-   (C), or a library/package for another build system (B)? A is what I would build first; B/C sit on top of it.
-2. Toolchain: should the package download and pin `xtensa-esp-elf` + `esptool` itself, or keep requiring an ESP-IDF
-   install (`--xtensa` / `NDF_XTENSA`)? The former is friendlier and makes versions reproducible; the latter is less work
-   and matches today.
-3. Do we want a *canonical prebuilt* library as well, or is source compilation per application acceptable? (Recommendation:
-   source; the configuration matrix makes prebuilt archives misleading.)
-4. Should the monorepo keep its 138 in-tree applications and tests as the SDK's own suite (yes, in my opinion), with the
-   installed SDK shipping only `components/`, `xmake/`, `tools/`, `docs/` and the templates?
+1. Addon name/namespace: `esp-ndf` (repo `xmake-addons/esp-ndf`) or keep `ndf`.
+2. Do the SDK's 138 applications stay in the monorepo as its test suite (they are also the byte-identical oracle), while
+   the addon ships only `components/`, `xmake/`, `tools/` and templates? — I would keep them in the repo and out of the
+   installed payload.
+3. `menuconfig`: project `ndf.cfg` written by the tool, or rule parameters only (no menu) for v1?
