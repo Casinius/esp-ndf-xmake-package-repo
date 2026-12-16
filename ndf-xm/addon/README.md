@@ -1,0 +1,239 @@
+# esp-ndf xmake addon
+
+The xmake addon of the **esp-ndf** bare-metal SDK, modelled on
+[`esp32-devel`](https://github.com/xmake-addons/esp32-devel).  It ships the
+cross toolchain, the application rule, the build options and the project
+templates, so an application outside the SDK tree builds the same images as
+the in-tree application:
+
+```
+xmake addon --install "$PWD"
+xmake create -t ndf.blink -l c myapp && cd myapp
+export NDF_SDK_DIR=/path/to/ndf-xm
+xmake f --board=devkit
+xmake                 # app.elf, loader.bin, rtcboot.bin, app.bin, xip.bin, ota.bin, partitions.bin
+xmake install         # flash
+xmake run             # flash, then the serial console
+```
+
+This is phase **P1 (skeleton)**: one template (`ndf.blink`) and one verified
+acceptance project (`tests/projects/sysinfo`).  The per-example port is the
+next phase, see [Not ported yet](#not-ported-yet).
+
+## Layout
+
+```
+addon.lua                          addon("esp-ndf") set_sourcedir("src")
+src/toolchains/ndf/                the cross toolchain + the two-stage front end
+src/rules/ndf/xmake.lua            the application rule (`@addon/esp-ndf/app`)
+src/includes/config/xmake.lua      the options (`@addon/esp-ndf/config`)
+src/includes/ndf/xmake.lua         compatibility alias of includes/config
+src/modules/private/               board table, toolchain/esptool lookup, the rule driver
+src/templates/c/ndf/blink/         xmake create -t ndf.blink
+tests/projects/sysinfo/            acceptance project (copy of examples/system/sysinfo)
+```
+
+The rule does not reimplement the build: it configures the target through
+`$NDF_SDK_DIR/xmake/engine.lua`, which is the same engine the in-tree
+`xmake.lua` uses (`xmake/ndf.lua`).  Source lists, flags, `link.ld`
+preprocessing and the image steps are shared, so for the same configuration
+the images are byte-identical.
+
+## Requirements
+
+| What | Where |
+|---|---|
+| xmake | 3.1.2 or newer |
+| SDK tree | `$NDF_SDK_DIR` (or `xmake f --sdk_dir=<dir>`); contains `components/`, `xmake/`, `tools/` |
+| xtensa compiler | the `xtensa-esp-elf` xmake package, or `$NDF_XTENSA`, or `xmake f --xtensa=<dir>`, or `~/.espressif/tools/xtensa-esp-elf/*/xtensa-esp-elf/bin` |
+| esptool | the `esptool` xmake package, `$NDF_ESPTOOL`, or `PATH` |
+| serial port | `--port=/dev/ttyUSB0`, or `boards.json` in the SDK |
+
+`NDF_SDK_DIR` is required outside the SDK tree.  When the project is inside
+the `ndf-xm` repository the addon finds the SDK by walking up the directory
+tree (it looks for `xmake/ndf.lua` + `components/`).
+
+## Install the addon
+
+From the addon directory:
+
+```sh
+cd ndf-xm/addon
+xmake addon --install "$PWD"      # an absolute path is required here
+xmake addon --list                # -> esp-ndf latest (rules, toolchains, modules, templates, includes)
+xmake addon --remove esp-ndf      # to reinstall after editing the payload
+```
+
+> `xmake addon --install .` resolves `.` to the *outer* `ndf-xm` xmake project
+> (xmake picks the outermost `xmake.lua`), so use `"$PWD"`.
+
+The addon declares `serial-tools` as a dependency.  If it is not installed,
+`xmake run` still works: the monitor falls back to
+`python3 -m serial.tools.miniterm`.
+
+## Create and configure
+
+```sh
+cd /tmp
+xmake create -t ndf.blink -l c ndf-blink     # relative name; an absolute path is joined to the cwd
+cd ndf-blink
+export NDF_SDK_DIR=/path/to/ndf-xm
+xmake f --board=devkit
+```
+
+> xmake 3.1.2 resolves the *outermost* `xmake.lua` when a project is nested
+> inside another xmake project.  The acceptance project lives under
+> `ndf-xm/`, so run it with `xmake f -P . ...` / `xmake -P .` (or copy it
+> outside the SDK tree).
+
+The project only needs:
+
+```lua
+add_addons("esp-ndf")
+includes("@addon/esp-ndf/config")
+
+target("myapp")
+    add_rules("@addon/esp-ndf/app", {
+        -- components = {"ble_host"},
+        -- xip = "all",
+        -- stack0 = 16384, stack1 = 16384,
+        -- defs = {"-DNDF_FOO=1"},
+        -- unit_main = true, cpp = false,
+    })
+    add_files("src/*.c")
+```
+
+### Rule parameters (per target)
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `components` | optional SDK components, e.g. `{"ble_host", "wifi"}` | `{}` |
+| `xip` | `off`, `lib` (SDK libraries from flash), `all` (also app, lwip, wifi, ...) | `lib` |
+| `stack0`, `stack1` | core 0 / core 1 stack in bytes | `16384` |
+| `defs` | extra compiler defines, e.g. `{"-DNDF_FOO=1"}` | `{}` |
+| `unit_main` | link the generic unit-test `main()` (`xmake/unit_main.c`) | `false` |
+| `cpp` | a C++ application (adds `components/lib/cxx/cxx.cpp`) | auto-detected |
+
+`<project>/app.cfg` (the menuconfig file of the tree) and the `xmake f`
+options override them, in that order.
+
+### `xmake f` options (`includes("@addon/esp-ndf/config")`)
+
+| Option | Values / default | Meaning |
+|---|---|---|
+| `--board` | `devkit` (default), `box3` | board/flash layout |
+| `--chip` | `esp32s3` | the only chip the SDK builds today |
+| `--xip` | `off`, `lib`, `all` | code from flash |
+| `--stack0`, `--stack1` | bytes | stack sizes |
+| `--no-accel` | `y`, `n` | all accelerated paths off, builds into `build-noaccel/` |
+| `--port` | device | flash/monitor port |
+| `--baud` | `460800` | flash baud rate |
+| `--monitor_baud` | `115200` | monitor baud rate |
+| `--xtensa` | directory | real xtensa compiler root |
+| `--esptool` | path | esptool to use |
+| `--sdk_dir` | directory | SDK tree (`$NDF_SDK_DIR` wins) |
+| `--dry-run` | `y`, `n` | print the flash/monitor commands, do not run them |
+
+## Build, flash, monitor
+
+```sh
+xmake                 # app.elf, app.bin, app_ram.elf, xip.bin, ota.bin,
+                      # loader.bin, rtcboot.bin, partitions.bin
+xmake install         # esptool write_flash
+xmake run             # flash, then the serial console
+xmake -P . clean      # remove the build directory
+```
+
+The flash layout is the tree's fast-boot image:
+
+| Offset | Image |
+|---|---|
+| `0x0` | `loader.bin` |
+| `0x1000` | `rtcboot.bin` |
+| `0x2000` | `app.bin` (`boot_load_addr`) |
+| `0x300000` | `xip.bin` (`xip_addr`, only when `xip` != `off`) |
+| `0x80000` | `partitions.bin` (`part_table_addr`) |
+
+A dry run prints the exact command and never opens the port:
+
+```sh
+xmake f --dry-run=y
+xmake install -y
+# <esptool> --chip esp32s3 -p <port> --baud 460800 write_flash 0x0 .../loader.bin
+#           0x1000 .../rtcboot.bin 0x2000 .../app.bin 0x300000 .../xip.bin
+#           0x80000 .../partitions.bin
+```
+
+`on_run`/`on_install` flash, `on_run` then opens the console through the
+`serial-tools` addon (or the pyserial miniterm fallback).  There is no
+`xmake flash` plugin: plugin names are global.
+
+## Acceptance (P1)
+
+```sh
+# 1. install
+cd ndf-xm/addon && xmake addon --install "$PWD" && xmake addon --list
+
+# 2. external project, images byte-identical to the in-tree sysinfo
+cd tests/projects/sysinfo
+export NDF_SDK_DIR=$PWD/../../../..
+xmake f -P . --board=devkit -c
+xmake -P .
+for f in app.bin loader.bin rtcboot.bin xip.bin ota.bin; do
+    cmp build/$f ../../../../examples/system/sysinfo/build/$f || echo "DIFF $f"
+done
+
+# 3. template
+cd /tmp && xmake create -t ndf.blink -l c ndf-blink && cd ndf-blink
+export NDF_SDK_DIR=/path/to/ndf-xm
+xmake f --board=devkit && xmake
+
+# 4. in-tree regression
+cd ndf-xm/examples/system/sysinfo && xmake
+cd ndf-xm/components/arch/test_apps/irq_latency && xmake
+
+# 5. flash command
+xmake f --dry-run=y && xmake install -y
+```
+
+The P1 verification produced `cmp` exit code `0` for all five images of the
+external sysinfo project against `examples/system/sysinfo/build/`, and the
+in-tree `irq_latency` images were unchanged after a clean rebuild.
+
+## How it works (and what differs from esp32-devel)
+
+- The rule binds the toolchain in `on_load` (`target:set("toolchains",
+  "@addon/esp-ndf/ndf")` + `{packages = "esp-ndf"}`), as esp32-devel does.
+  The `esp-ndf` package does not exist until P2; `toolchain:packages()`
+  returns nothing until the project declares it, and the toolchain then falls
+  back to the local xtensa installation.
+- The C/C++ compiler is the two-stage front end (`ndf-xtensa-gcc`,
+  `ndf-xtensa-g++`, `ndf_cc.py`) shipped in `src/toolchains/ndf/`, because the
+  addon installer only copies the known payload directories (`toolchains`,
+  `rules`, `modules`, `includes`, `templates`, ...), not a `toolchain/`
+  directory.  It is the same `ndf_cc.py` as the tree.
+- `components/soc/esp32s3/link.ld.in` matches the object filename tail
+  (`*components?lib?math.c.o`) instead of `*build?ndf?...`, so SDK objects
+  living in an external project's object directory select the same XIP
+  sections.  The in-tree images are unchanged by this.
+- The rule sets `build.ccache`, `check.auto_ignore_flags`,
+  `check.auto_map_flags` and `build.intermediate_directory` on the target:
+  xmake ignores project-scope `set_policy()` calls made from an addon include.
+- `xmake install` mirrors the tree's `write_flash` command and appends the
+  partition table at `part_table_addr` (the tree flashes it only with
+  `xmake partition`).
+
+## Not ported yet
+
+- `packages/e/esp-ndf` (toolchain kind: `xtensa-esp-elf`, `esptool`,
+  `esp-ndf-sdk`) and `packages/e/esp-ndf-sdk` (`NDF_SDK_DIR` payload), so the
+  addon is installed locally and the SDK is found through `$NDF_SDK_DIR`.
+- Templates `ndf.unit`, `ndf.ble`, `ndf.wifi`; the per-example port.
+- Namespaced tools: `menuconfig`, `partition`, `backtrace` (options are
+  `xmake l @addon/esp-ndf/...`, or a plugin with a unique name like
+  `ndf-partition`).
+- Boards other than the ESP32-S3; the chips of `boards.json` are only serial
+  port aliases here.
+- `xmake partition`/`xmake backtrace` equivalents, `config-doc`, `test`,
+  `list`, `build-all`, `security-test`.
+- Publishing to `xmake-addons` and the pinned `xmake-addons.lock` (P3).

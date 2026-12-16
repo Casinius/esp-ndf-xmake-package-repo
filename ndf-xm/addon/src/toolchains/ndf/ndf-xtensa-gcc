@@ -1,0 +1,4 @@
+#!/bin/sh
+# esp-ndf compiler front end (C): the two-stage compile with the LBEG loop fix.
+# Kept under this name because xmake picks the tool script from the program name.
+exec python3 "$(dirname "$(readlink -f "$0")")/ndf_cc.py" "$@"

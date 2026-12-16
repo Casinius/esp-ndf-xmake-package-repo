@@ -21,7 +21,13 @@ local json = import("core.base.json")
 local option = import("core.base.option")
 local config = import("core.project.config")
 
+-- the SDK root (sources, includes, link.ld.in, tools).  The in-tree build uses
+-- the project directory; an external project points it at $NDF_SDK_DIR through
+-- the addon, @see engine_configure() below.
 local ROOT = os.projectdir()
+-- the project being built (the same as ROOT in-tree, the external project dir
+-- for an addon build); the compiler works relative to this directory
+local PROJECTDIR = os.projectdir()
 local HERE = os.scriptdir()
 local C = path.join(ROOT, "components")
 local SOC = "esp32s3"
@@ -31,6 +37,20 @@ local PREFIX = "xtensa-" .. SOC .. "-elf-"
 local registry_cache
 local contexts = {}
 local checked
+
+-- set the SDK root of an external build (the addon rule calls this)
+--
+-- @param dir the SDK tree, i.e. the directory which contains components/ and xmake/
+function set_sdkdir(dir)
+    if not dir or tostring(dir) == "" then return end
+    ROOT = path.absolute(dir)
+    C = path.join(ROOT, "components")
+end
+
+-- get the SDK root of this build
+function sdkdir()
+    return ROOT
+end
 
 -- ---------------------------------------------------------------------------
 -- small helpers
@@ -242,9 +262,9 @@ local OPT_KEYS = {
     ["ota-xip-off"] = "ota_xip_off", ["part-table-addr"] = "part_table_addr",
 }
 
-local function app_cfg_lines(app)
+local function cfg_lines(dir)
     local lines = {}
-    local data = readfile(path.join(ROOT, app.path, "app.cfg"))
+    local data = readfile(path.join(dir, "app.cfg"))
     if not data then return lines end
     for raw in data:gmatch("[^\n]+") do
         local line = raw:gsub("#.*$", "")
@@ -256,31 +276,13 @@ local function app_cfg_lines(app)
     return lines
 end
 
-local function cfg_of(app)
-    local cfg = {}
-    for k, v in pairs(DEFAULTS) do cfg[k] = v end
-    cfg.defs, cfg.extra_includes, cfg.components = {}, {}, {}
-    cfg.unit_main, cfg.cpp, cfg.boot_trace = false, false, false
-    cfg.parts = nil
-    cfg.dir = path.join(ROOT, app.path)
-
-    local from_json = {}
-    for _, key in ipairs(JSON_KEYS) do
-        if app[key] ~= nil then
-            cfg[key] = tostring(app[key])
-            from_json[key] = true
-        end
-    end
-    for _, d in ipairs(app.defs or {}) do table.insert(cfg.defs, tostring(d)) end
-    for _, inc in ipairs(app.extra_includes or {}) do table.insert(cfg.extra_includes, tostring(inc)) end
-    for _, c in ipairs(app.components or {}) do table.insert(cfg.components, tostring(c)) end
-    if app.unit_main then cfg.unit_main = true end
-    if app.cpp then cfg.cpp = true end
-
-    for _, line in ipairs(app_cfg_lines(app)) do
+-- apply <dir>/app.cfg; a `?=` line only fills a value which was not given by
+-- apps.json or the rule parameters (from_param[key] == true)
+local function apply_cfg_lines(cfg, lines, from_param)
+    for _, line in ipairs(lines) do
         local key = CFG_KEYS[line.key]
         if key then
-            if not (line.optional and from_json[key]) then cfg[key] = line.value end
+            if not (line.optional and from_param[key]) then cfg[key] = line.value end
         elseif line.key == "DEFS" then
             if not (line.optional and #cfg.defs > 0) then cfg.defs = words(line.value) end
         elseif line.key == "COMPONENTS" then
@@ -295,7 +297,10 @@ local function cfg_of(app)
             cfg.parts = line.value
         end
     end
+end
 
+-- the xmake f options are the last word, they override apps.json/app.cfg
+local function apply_build_options(cfg)
     for name, key in pairs(OPT_KEYS) do
         local v = opt(name)
         if v then cfg[key] = v end
@@ -309,7 +314,9 @@ local function cfg_of(app)
     local parts = opt("parts")
     if parts then cfg.parts = parts end
     cfg.no_accel = truthy(opt("no-accel"))
+end
 
+local function finalize_cfg(cfg)
     local xip = ws(cfg.xip)
     if xip == "off" then
         cfg.xip_num = "0"
@@ -321,13 +328,46 @@ local function cfg_of(app)
     local bank_mask = tonumber(ws(cfg.rf_banks))
     if not bank_mask or bank_mask < 0 or bank_mask >= 2 ^ RF_BANK_COUNT or bank_mask ~= math.floor(bank_mask) then
         raise("%s: rf_banks must be an integer bitmask 0..%d (bit0..bit2 = banks 0..2), got %q",
-              app.path, 2 ^ RF_BANK_COUNT - 1, tostring(cfg.rf_banks))
+              cfg.label or cfg.dir, 2 ^ RF_BANK_COUNT - 1, tostring(cfg.rf_banks))
     end
     cfg.rf_banks = string.format("%d", bank_mask)
     cfg.load_at = is_one(cfg.boot_fast) and ws(cfg.boot_load_addr) or "0"
     cfg.boot_fast_num = cfg.load_at ~= "0" and "1" or "0"
     cfg.out = path.join(cfg.dir, cfg.no_accel and "build-noaccel" or "build")
     return cfg
+end
+
+-- the defaults of a fresh cfg table (shared by apps.json and the addon)
+local function new_cfg(dir)
+    local cfg = {}
+    for k, v in pairs(DEFAULTS) do cfg[k] = v end
+    cfg.defs, cfg.extra_includes, cfg.components = {}, {}, {}
+    cfg.unit_main, cfg.cpp, cfg.boot_trace = false, false, false
+    cfg.parts = nil
+    cfg.dir = dir
+    return cfg
+end
+
+local function cfg_of(app)
+    local cfg = new_cfg(path.join(ROOT, app.path))
+    cfg.label = app.path
+
+    local from_json = {}
+    for _, key in ipairs(JSON_KEYS) do
+        if app[key] ~= nil then
+            cfg[key] = tostring(app[key])
+            from_json[key] = true
+        end
+    end
+    for _, d in ipairs(app.defs or {}) do table.insert(cfg.defs, tostring(d)) end
+    for _, inc in ipairs(app.extra_includes or {}) do table.insert(cfg.extra_includes, tostring(inc)) end
+    for _, c in ipairs(app.components or {}) do table.insert(cfg.components, tostring(c)) end
+    if app.unit_main then cfg.unit_main = true end
+    if app.cpp then cfg.cpp = true end
+
+    apply_cfg_lines(cfg, cfg_lines(cfg.dir), from_json)
+    apply_build_options(cfg)
+    return finalize_cfg(cfg)
 end
 
 -- ---------------------------------------------------------------------------
@@ -343,21 +383,28 @@ local function glob(pattern)
     return out
 end
 
-local function app_sources(app, ext)
-    return glob(path.join(ROOT, app.path, "*." .. ext))
+-- the top-level source names of an application, e.g. {"main.c"}
+local function app_sources(cfg, ext)
+    local files = os.files(path.join(cfg.dir, "*." .. ext))
+    table.sort(files)
+    local out = {}
+    for _, file in ipairs(files) do
+        table.insert(out, path.filename(file))
+    end
+    return out
 end
 
-local function app_source_list(app)
+local function app_source_list(cfg)
     local out = {}
     for _, ext in ipairs({"c", "S", "cpp"}) do
-        for _, rel in ipairs(app_sources(app, ext)) do
-            table.insert(out, path.filename(rel))
+        for _, name in ipairs(app_sources(cfg, ext)) do
+            table.insert(out, name)
         end
     end
     return out
 end
 
-local function sdk_sources(app, cfg)
+local function sdk_sources(cfg)
     local srcs = {}
     local function add(list)
         for _, s in ipairs(list) do table.insert(srcs, s) end
@@ -380,7 +427,7 @@ local function sdk_sources(app, cfg)
         end
         add(kept)
     end
-    if #app_sources(app, "cpp") > 0 then
+    if #app_sources(cfg, "cpp") > 0 or cfg.cpp then
         table.insert(srcs, "components/lib/cxx/cxx.cpp")
     end
     if cfg.unit_main then
@@ -404,7 +451,7 @@ local CXX_FLAGS = {
     "-fno-use-cxa-atexit",
 }
 
-local function includes(app, cfg)
+local function includes(cfg)
     local incs = {
         path.join(C, "include"),
         path.join(C, "arch", ARCH),
@@ -413,7 +460,14 @@ local function includes(app, cfg)
         path.join(C, "lib/musl"),
     }
     for _, inc in ipairs(cfg.extra_includes) do
-        table.insert(incs, path.is_absolute(inc) and inc or path.join(ROOT, inc))
+        if path.is_absolute(inc) then
+            table.insert(incs, inc)
+        elseif cfg.external and os.isdir(path.join(cfg.dir, inc)) then
+            -- an external project's own include directory
+            table.insert(incs, path.join(cfg.dir, inc))
+        else
+            table.insert(incs, path.join(ROOT, inc))
+        end
     end
     for _, component in ipairs(cfg.components) do
         table.insert(incs, path.join(C, component, "include"))
@@ -421,7 +475,7 @@ local function includes(app, cfg)
     return incs
 end
 
-local function cfg_flags(app, cfg)
+local function cfg_flags(cfg)
     local flags = {}
     for _, def in ipairs(cfg.defs) do
         for _, w in ipairs(words(def)) do table.insert(flags, w) end
@@ -459,7 +513,7 @@ local function merge_option_flags(list)
     return out
 end
 
-local function flags(app, cfg, cxx)
+local function flags(cfg, cxx)
     local f = {}
     for _, flag in ipairs(BASE_FLAGS) do
         if not (cxx and flag == "-fno-builtin") then
@@ -467,14 +521,24 @@ local function flags(app, cfg, cxx)
         end
     end
     if cfg.no_accel then table.insert(f, "-DNDF_NO_ACCEL") end
-    for _, flag in ipairs(cfg_flags(app, cfg)) do table.insert(f, flag) end
-    for _, inc in ipairs(includes(app, cfg)) do table.insert(f, "-I" .. inc) end
+    for _, flag in ipairs(cfg_flags(cfg)) do table.insert(f, flag) end
+    for _, inc in ipairs(includes(cfg)) do table.insert(f, "-I" .. inc) end
     -- __FILE__ (and the debug info) must not depend on where the tree lives.
     -- The application's own sources are compiled by their path inside the tree,
     -- so that path is mapped back to the bare name the make build produced.
     table.insert(f, "-ffile-prefix-map=" .. ROOT .. "/=")
     table.insert(f, "-ffile-prefix-map=" .. cfg.dir .. "/=")
-    table.insert(f, "-ffile-prefix-map=" .. app.path .. "/=")
+    if cfg.label and cfg.label ~= "" and cfg.label ~= "." then
+        table.insert(f, "-ffile-prefix-map=" .. cfg.label .. "/=")
+    end
+    -- an external project compiles the SDK sources by their path relative to
+    -- the project; map that prefix back to the SDK-relative one, so the images
+    -- (and any __FILE__ strings) are the same as the in-tree build
+    for _, prefix in ipairs(cfg.file_prefix_maps or {}) do
+        if prefix ~= "" and prefix ~= "." then
+            table.insert(f, "-ffile-prefix-map=" .. prefix .. "/=")
+        end
+    end
     if cxx then
         for _, flag in ipairs(CXX_FLAGS) do table.insert(f, flag) end
     end
@@ -484,16 +548,28 @@ end
 -- ---------------------------------------------------------------------------
 -- the context of one application
 
-local function context(app)
-    local cfg = cfg_of(app)
+local function tool_in(ctx, name)
+    if ctx.bindir then return path.join(ctx.bindir, PREFIX .. name) end
+    return tool(name)
+end
+
+-- @param objname the target name, i.e. the <objectdir>/<name> directory
+-- @param app_prefix the application's directory inside the object directory
+local function make_context(cfg, objname, app_prefix, app)
     local ctx = {
         app = app, cfg = cfg, dir = cfg.dir, out = cfg.out,
-        gcc = tool("gcc"), gxx = tool("g++"), size = tool("size"),
-        objcopy = tool("objcopy"), readelf = tool("readelf"), nm = tool("nm"),
-        addr2line = tool("addr2line"),
+        bindir = cfg.bindir, esptool = cfg.esptool,
+        external = cfg.external or false,
     }
-    ctx.cflags = flags(app, cfg, false)
-    ctx.cxxflags = flags(app, cfg, true)
+    ctx.gcc = tool_in(ctx, "gcc")
+    ctx.gxx = tool_in(ctx, "g++")
+    ctx.size = tool_in(ctx, "size")
+    ctx.objcopy = tool_in(ctx, "objcopy")
+    ctx.readelf = tool_in(ctx, "readelf")
+    ctx.nm = tool_in(ctx, "nm")
+    ctx.addr2line = tool_in(ctx, "addr2line")
+    ctx.cflags = flags(cfg, false)
+    ctx.cxxflags = flags(cfg, true)
     ctx.link_ld_in = path.join(C, "soc", SOC, "link.ld.in")
     ctx.link_ld = path.join(ctx.out, "link.ld")
     ctx.elf = path.join(ctx.out, "app.elf")
@@ -505,14 +581,17 @@ local function context(app)
     ctx.loader_elf = path.join(ctx.out, "loader.elf")
     ctx.rtcboot_bin = path.join(ctx.out, "rtcboot.bin")
     ctx.rtcboot_elf = path.join(ctx.out, "rtcboot.elf")
+    ctx.partitions_bin = path.join(ctx.out, "partitions.bin")
     ctx.stamp = path.join(ctx.out, "config.stamp")
-    ctx.objdir = path.join(ctx.out, ".objs", app.target)
+    ctx.objdir = path.join(ctx.out, ".objs", objname)
     ctx.ndf_link_dir = path.join(ctx.out, "ndf")
     ctx.app_link_dir = path.join(ctx.out, "app")
-    ctx.sdk_sources = sdk_sources(app, cfg)
-    ctx.app_sources = app_source_list(app)
+    ctx.app_prefix = app_prefix
+    ctx.sdk_sources = sdk_sources(cfg)
+    ctx.app_sources = app_source_list(cfg)
 
     -- the objects, in make's link order, by the path the linker must see
+    -- (an external build recomputes them from the xmake object files)
     ctx.objects = {}
     for _, rel in ipairs(ctx.sdk_sources) do
         table.insert(ctx.objects, path.join(ctx.ndf_link_dir, rel .. ".o"))
@@ -521,6 +600,11 @@ local function context(app)
         table.insert(ctx.objects, path.join(ctx.app_link_dir, name .. ".o"))
     end
     return ctx
+end
+
+local function context(app)
+    local cfg = cfg_of(app)
+    return make_context(cfg, app.target, app.path, app)
 end
 
 -- ---------------------------------------------------------------------------
@@ -548,20 +632,26 @@ local function check_list(app_paths)
     end
 end
 
-function configure(target, app_path, app_paths)
-    if app_paths then check_list(app_paths) end
-    local app = registry().by_path[app_path]
-    if not app then
-        raise("%s is not an application in apps.json", app_path)
+-- add the SDK sources of a build; `base` is the directory the files are named
+-- relative to (nil: the paths are already relative to the SDK root, in-tree)
+local function add_sdk_files(target, ctx, base)
+    local function fullname(rel)
+        return base and path.join(base, rel) or rel
     end
-    local ctx = context(app)
-    target:set("targetdir", ctx.out)
-    target:set("objectdir", path.join(ctx.out, ".objs"))
-    target:set("cflags", merge_option_flags(ctx.cflags))
-    target:set("cxxflags", merge_option_flags(ctx.cxxflags))
-    -- .S goes through the same compiler and the same flags (it is preprocessed)
-    target:set("asflags", merge_option_flags(ctx.cflags))
-
+    local function map(list)
+        local out = {}
+        for _, item in ipairs(list) do table.insert(out, fullname(item)) end
+        return out
+    end
+    -- the key xmake uses for a file: absolute files are stored relative to the
+    -- project directory, and the file configs must use the same key
+    local function configkey(rel)
+        local file = fullname(rel)
+        if path.is_absolute(file) then
+            return path.relative(file, PROJECTDIR)
+        end
+        return file
+    end
     local plain, nosp, musl, asm, cxx = {}, {}, {}, {}, {}
     for _, rel in ipairs(ctx.sdk_sources) do
         if rel == "components/lib/math.c" or rel == "components/lib/mathf.c" then
@@ -576,6 +666,22 @@ function configure(target, app_path, app_paths)
             table.insert(plain, rel)
         end
     end
+    target:add("files", map(plain))
+    target:add("files", map(cxx))
+    target:add("files", map(asm))
+    -- imported musl math: its own header, no warnings
+    target:add("files", map(musl))
+    for _, rel in ipairs(musl) do
+        target:fileconfig_add(configkey(rel), {cxflags = {"-include " .. path.join(C, "lib/musl/features.h"), "-w"}})
+    end
+    -- libm entry points are pure arithmetic on scalars: a canary only costs cycles
+    target:add("files", map(nosp))
+    for _, rel in ipairs(nosp) do
+        target:fileconfig_add(configkey(rel), {cxflags = "-fno-stack-protector"})
+    end
+end
+
+local function add_app_files(target, ctx)
     local ac, as_, acxx = {}, {}, {}
     for _, name in ipairs(ctx.app_sources) do
         local full = path.join(ctx.dir, name)
@@ -587,22 +693,27 @@ function configure(target, app_path, app_paths)
             table.insert(ac, full)
         end
     end
-    target:add("files", plain)
-    target:add("files", cxx)
     target:add("files", ac)
     target:add("files", acxx)
-    target:add("files", asm)
     target:add("files", as_)
-    -- imported musl math: its own header, no warnings
-    target:add("files", musl)
-    for _, rel in ipairs(musl) do
-        target:fileconfig_add(rel, {cxflags = {"-include " .. path.join(C, "lib/musl/features.h"), "-w"}})
+end
+
+function configure(target, app_path, app_paths)
+    if app_paths then check_list(app_paths) end
+    local app = registry().by_path[app_path]
+    if not app then
+        raise("%s is not an application in apps.json", app_path)
     end
-    -- libm entry points are pure arithmetic on scalars: a canary only costs cycles
-    target:add("files", nosp)
-    for _, rel in ipairs(nosp) do
-        target:fileconfig_add(rel, {cxflags = "-fno-stack-protector"})
-    end
+    local ctx = context(app)
+    target:set("targetdir", ctx.out)
+    target:set("objectdir", path.join(ctx.out, ".objs"))
+    target:set("cflags", merge_option_flags(ctx.cflags))
+    target:set("cxxflags", merge_option_flags(ctx.cxxflags))
+    -- .S goes through the same compiler and the same flags (it is preprocessed)
+    target:set("asflags", merge_option_flags(ctx.cflags))
+
+    add_sdk_files(target, ctx, nil)
+    add_app_files(target, ctx)
 
     contexts[target:name()] = ctx
 end
@@ -616,11 +727,76 @@ end
 -- ---------------------------------------------------------------------------
 -- the two halves of the object directory, as the linker script expects them
 
+-- the SDK objects of an external build: the xmake object files of the current
+-- target, in the SDK source order, seen through <out>/ndf -> <objectdir>
+local function external_sdk_objects(target, ctx)
+    local objectdir = target:objectdir()
+    local objects = {}
+    for _, rel in ipairs(ctx.sdk_sources) do
+        -- the source path as xmake stored it (relative to the project directory)
+        local stored = path.relative(path.join(ROOT, rel), PROJECTDIR)
+        local object = target:objectfile(stored)
+        local relobj = path.relative(object, objectdir)
+        table.insert(objects, {rel = rel, object = object,
+                               link = path.join(ctx.ndf_link_dir, relobj)})
+    end
+    return objects
+end
+
+-- the application sources of an external build, sorted like the in-tree ones
+local function external_app_sources(target, ctx)
+    local sdkstored = {}
+    for _, rel in ipairs(ctx.sdk_sources) do
+        sdkstored[path.relative(path.join(ROOT, rel), PROJECTDIR)] = true
+    end
+    local rank = {[".c"] = 1, [".S"] = 2, [".cpp"] = 3, [".cc"] = 3, [".cxx"] = 3}
+    local list = {}
+    for _, src in ipairs(target:sourcefiles()) do
+        if not sdkstored[src] then
+            table.insert(list, src)
+        end
+    end
+    table.sort(list, function (a, b)
+        local ra = rank[path.extension(b)] or 9
+        local rb = rank[path.extension(a)] or 9
+        if ra ~= rb then return ra < rb end
+        return a < b
+    end)
+    return list
+end
+
+-- link the external application objects through <out>/app/<source>.o, so the
+-- linker script sees the same `*build?app?*.o` paths as in-tree
+local function prepare_external_objects(target, ctx)
+    os.mkdir(path.join(ctx.out, ".objs"))
+    os.mkdir(ctx.objdir)
+    force_link(ctx.objdir, ctx.ndf_link_dir)
+    os.mkdir(ctx.app_link_dir)
+    local objects = {}
+    for _, info in ipairs(external_sdk_objects(target, ctx)) do
+        table.insert(objects, info.link)
+    end
+    ctx.app_abs = {}
+    for _, src in ipairs(external_app_sources(target, ctx)) do
+        local object = target:objectfile(src)
+        local link = path.join(ctx.app_link_dir, src .. ".o")
+        os.mkdir(path.directory(link))
+        if not (os.isfile(link) or os.isdir(link)) then
+            os.ln(object, link)
+        end
+        table.insert(objects, link)
+        table.insert(ctx.app_abs, path.join(PROJECTDIR, src))
+    end
+    ctx.objects = objects
+end
+
 local function prepare_links(ctx)
     os.mkdir(path.join(ctx.out, ".objs"))
     os.mkdir(ctx.objdir)
     force_link(ctx.objdir, ctx.ndf_link_dir)
-    force_link(path.join(ctx.objdir, ctx.app.path), ctx.app_link_dir)
+    if ctx.app_prefix and ctx.app_prefix ~= "" then
+        force_link(path.join(ctx.objdir, ctx.app_prefix), ctx.app_link_dir)
+    end
 end
 
 -- ---------------------------------------------------------------------------
@@ -632,7 +808,7 @@ local function stamp_text(ctx)
         table.concat(ctx.cflags, " "),
         ws(cfg.stack0), ws(cfg.stack1), ws(cfg.flash_mode), ws(cfg.flash_freq),
         ws(cfg.xip), ws(cfg.xip_addr), ws(cfg.xip_size), ws(cfg.boot_fast),
-        ws(cfg.boot_load_addr), ws(cfg.rf_banks), toolchain_root(),
+        ws(cfg.boot_load_addr), ws(cfg.rf_banks), ctx.bindir or toolchain_root(),
     }, " ")
 end
 
@@ -665,15 +841,24 @@ local function drop_stale_images(ctx)
     for _, rel in ipairs(ctx.sdk_sources) do
         if mtime(path.join(ROOT, rel)) > em then return stale() end
     end
-    for _, name in ipairs(ctx.app_sources) do
-        if mtime(path.join(ctx.dir, name)) > em then return stale() end
+    for _, file in ipairs(ctx.app_abs or {}) do
+        if mtime(file) > em then return stale() end
+    end
+    if not ctx.app_abs then
+        for _, name in ipairs(ctx.app_sources) do
+            if mtime(path.join(ctx.dir, name)) > em then return stale() end
+        end
     end
 end
 
 function prepare(target)
     local ctx = ctx_of(target)
     update_stamp(ctx)
-    prepare_links(ctx)
+    if ctx.external then
+        prepare_external_objects(target, ctx)
+    else
+        prepare_links(ctx)
+    end
     drop_stale_images(ctx)
 end
 
@@ -747,7 +932,7 @@ end
 
 local function inc_flags(ctx)
     local f = {}
-    for _, inc in ipairs(includes(ctx.app, ctx.cfg)) do
+    for _, inc in ipairs(includes(ctx.cfg)) do
         table.insert(f, "-I" .. inc)
     end
     return f
@@ -755,7 +940,7 @@ end
 
 local function build_app_bin(ctx)
     local cfg = ctx.cfg
-    local esp = esptool()
+    local esp = ctx.esptool or esptool()
     local flash_args = {"--chip", SOC, "elf2image",
                         "--flash_mode", ws(cfg.flash_mode),
                         "--flash_freq", ws(cfg.flash_freq)}
@@ -821,7 +1006,7 @@ end
 
 local function build_loader(ctx, elf, mapfile, final_bin, extra_defs, what)
     local cfg = ctx.cfg
-    local esp = esptool()
+    local esp = ctx.esptool or esptool()
     local srcs = {
         path.join(C, "soc", SOC, "loader/loader.S"),
         path.join(C, "soc", SOC, "loader/loader.c"),
@@ -835,7 +1020,7 @@ local function build_loader(ctx, elf, mapfile, final_bin, extra_defs, what)
                   "-ffreestanding", "-nostdlib", "-ffunction-sections",
                   "-fdata-sections"}
     table.join2(argv, inc_flags(ctx))
-    table.join2(argv, cfg_flags(ctx.app, cfg))
+    table.join2(argv, cfg_flags(cfg))
     if extra_defs then table.join2(argv, extra_defs) end
     if cfg.boot_trace then table.insert(argv, "-DNDF_BOOT_TRACE=1") end
     table.insert(argv, "-Wl,--gc-sections")
@@ -881,18 +1066,162 @@ local function build_loader(ctx, elf, mapfile, final_bin, extra_defs, what)
     end
 end
 
+-- the partition table of an external project (the in-tree build generates it
+-- with `xmake partition`, the addon has no namespaced task)
+local function build_partitions(ctx)
+    local parts = ctx.cfg.parts or path.join(ROOT, "tools/partitions.csv")
+    local inputs = {parts, path.join(ROOT, "tools/mkpart.py")}
+    if out_of_date(ctx.partitions_bin, inputs) then
+        os.mkdir(ctx.out)
+        os.vrunv("python3", {path.join(ROOT, "tools/mkpart.py"), parts, ctx.partitions_bin})
+        print("built " .. ctx.partitions_bin)
+    end
+end
+
 function images(target)
     local ctx = ctx_of(target)
     os.mkdir(ctx.out)
     if out_of_date(ctx.app_bin, {ctx.elf}) then
         build_app_bin(ctx)
     end
-    if ctx.cfg.load_at == "0" then
-        return
+    if ctx.cfg.load_at ~= "0" then
+        build_loader(ctx, ctx.loader_elf, "loader.ld", ctx.loader_bin, nil, "loader")
+        build_loader(ctx, ctx.rtcboot_elf, "loader_rtc.ld", ctx.rtcboot_bin,
+                     {"-DNDF_LOADER_RTC=1"}, "rtcboot")
     end
-    build_loader(ctx, ctx.loader_elf, "loader.ld", ctx.loader_bin, nil, "loader")
-    build_loader(ctx, ctx.rtcboot_elf, "loader_rtc.ld", ctx.rtcboot_bin,
-                 {"-DNDF_LOADER_RTC=1"}, "rtcboot")
+    if ctx.external then
+        build_partitions(ctx)
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- external driver (the esp-ndf addon)
+--
+-- The addon rule resolves its project (rule parameters, app.cfg, xmake f
+-- options) and hands the result to engine_configure() as a plain table.  The
+-- in-tree configure() above keeps using apps.json; both share the same source
+-- lists, flags, linker script and image code, so the images stay identical.
+
+local function list_of(v)
+    if v == nil then return {} end
+    if type(v) == "table" then
+        local out = {}
+        for _, item in ipairs(v) do table.insert(out, tostring(item)) end
+        return out
+    end
+    return words(tostring(v))
+end
+
+-- configure a target of an external project
+--
+-- @param opt the resolved configuration, e.g.
+--            {dir = <project>, sdk_dir = <sdk>, bindir = <xtensa>/bin,
+--             esptool = <esptool>, components = {"ble_host"}, xip = "all",
+--             stack0 = 4096, stack1 = 4096, defs = {"-DFOO"},
+--             unit_main = false, cpp = false,
+--             flash_mode = "dio", xip_addr = "0x300000", ...}
+function engine_configure(target, opt)
+    opt = opt or {}
+    local sdk = opt.sdk_dir
+    if not sdk or tostring(sdk) == "" then
+        raise("esp-ndf: the SDK directory is not set, please set $NDF_SDK_DIR to the ndf-xm tree")
+    end
+    set_sdkdir(sdk)
+
+    local cfg = new_cfg(path.absolute(opt.dir or PROJECTDIR))
+    cfg.label = nil
+    cfg.external = true
+    cfg.sdk_dir = ROOT
+    cfg.bindir = opt.bindir
+    cfg.esptool = opt.esptool
+    cfg.file_prefix_maps = {}
+    -- the compiler names the SDK sources by their path relative to this
+    -- project; map that prefix back to the SDK-relative one, so __FILE__ and
+    -- the debug info do not depend on where the project lives
+    local sdkrel = path.relative(ROOT, PROJECTDIR)
+    if sdkrel and sdkrel ~= "." and sdkrel ~= "" then
+        table.insert(cfg.file_prefix_maps, sdkrel)
+    end
+
+    local from_param = {}
+    for _, key in ipairs(JSON_KEYS) do
+        if opt[key] ~= nil then
+            cfg[key] = tostring(opt[key])
+            from_param[key] = true
+        end
+    end
+    for _, d in ipairs(list_of(opt.defs)) do table.insert(cfg.defs, d) end
+    for _, c in ipairs(list_of(opt.components)) do table.insert(cfg.components, c) end
+    if opt.unit_main then cfg.unit_main = true end
+    if opt.cpp then cfg.cpp = true end
+
+    -- the application's own C++ sources need components/lib/cxx/cxx.cpp
+    if not cfg.cpp then
+        for _, src in ipairs(target:sourcefiles()) do
+            local ext = path.extension(src)
+            if ext == ".cpp" or ext == ".cc" or ext == ".cxx" then
+                cfg.cpp = true
+                break
+            end
+        end
+    end
+
+    apply_cfg_lines(cfg, cfg_lines(cfg.dir), from_param)
+    apply_build_options(cfg)
+    finalize_cfg(cfg)
+
+    local ctx = make_context(cfg, target:name(), "")
+    -- the in-tree project sets these at the project scope; an addon include is
+    -- too late for them, so the rule sets them on the target itself
+    target:set("policy", "build.ccache", false)
+    target:set("policy", "check.auto_ignore_flags", false)
+    target:set("policy", "check.auto_map_flags", false)
+    target:set("policy", "build.intermediate_directory", false)
+    target:set("kind", "binary")
+    target:set("extension", ".elf")
+    target:set("filename", "app.elf")
+    target:set("targetdir", ctx.out)
+    target:set("objectdir", path.join(ctx.out, ".objs"))
+    target:set("cflags", merge_option_flags(ctx.cflags))
+    target:set("cxxflags", merge_option_flags(ctx.cxxflags))
+    -- .S goes through the same compiler and the same flags (it is preprocessed)
+    target:set("asflags", merge_option_flags(ctx.cflags))
+    add_sdk_files(target, ctx, ROOT)
+    contexts[target:name()] = ctx
+end
+
+function engine_prepare(target) return prepare(target) end
+function engine_link(target) return link(target) end
+function engine_images(target) return images(target) end
+
+-- the esptool write_flash command of an external target (the addon prints it
+-- for a dry run, or runs it on `xmake install`)
+function engine_flash_argv(target, opts)
+    opts = opts or {}
+    local ctx = ctx_of(target)
+    local cfg = ctx.cfg
+    local portname = opts.port or opt("port") or port()
+    local argv = {"--chip", SOC}
+    if portname and tostring(portname) ~= "" then
+        table.join2(argv, {"-p", tostring(portname)})
+    end
+    if opts.baud and tostring(opts.baud) ~= "" then
+        table.join2(argv, {"--baud", tostring(opts.baud)})
+    end
+    table.insert(argv, "write_flash")
+    if cfg.load_at ~= "0" then
+        table.join2(argv, {"0x0", ctx.loader_bin, "0x1000", ctx.rtcboot_bin,
+                           cfg.load_at, ctx.app_bin})
+    else
+        table.join2(argv, {"0x0", ctx.app_bin})
+    end
+    if cfg.xip_num ~= "0" then
+        table.join2(argv, {ws(cfg.xip_addr), ctx.xip_bin})
+    end
+    if os.isfile(ctx.partitions_bin) then
+        table.join2(argv, {ws(cfg.part_table_addr), ctx.partitions_bin})
+    end
+    return ctx.esptool or esptool(), argv
 end
 
 -- ---------------------------------------------------------------------------
@@ -1059,7 +1388,7 @@ function task_ndf_info()
         local env = os.getenv("TEST_" .. key:upper())
         if env and env ~= "" then return env end
         if test[key] ~= nil then return tostring(test[key]) end
-        for _, line in ipairs(app_cfg_lines(app)) do
+        for _, line in ipairs(cfg_lines(path.join(ROOT, app.path))) do
             if line.key == "TEST_" .. key:upper() then return line.value end
         end
         return default

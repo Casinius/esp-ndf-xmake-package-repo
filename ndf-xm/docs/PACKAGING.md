@@ -131,6 +131,16 @@ target("myapp")
 | P2 | `esp-ndf-sdk` + `esp-ndf` packages on xmake-repo; `NDF_SDK_DIR`; tools from the SDK payload; unit/ble/wifi templates; namespaced `partition`/`menuconfig` tools | 2–3 days |
 | P3 | publish in `xmake-addons`; CI builds every template for devkit/box3 with the pinned toolchain; `xmake-addons.lock` docs | 1–2 days |
 
+### Status on `ndf-sdk-package`
+
+- **P0 (partial)**: `xmake/engine.lua` is the external entry point (`ndf.engine_configure(target, cfg)`), the in-tree
+  `xmake.lua` keeps using `xmake/ndf.lua` unchanged, and the `XIP_LIB`/`XIP_ALL` patterns in `link.ld.in` match the
+  object filename tail. In-tree images are byte-identical. The full source split is not needed for P1.
+- **P1 done**: `addon/` contains the payload, `xmake addon --install "$PWD"` registers `esp-ndf`, `ndf.blink` builds,
+  and `addon/tests/projects/sysinfo` produces the same five images as the in-tree `examples/system/sysinfo`
+  (`cmp` exit 0). `xmake install`/`xmake run` construct the `write_flash`/monitor commands; `--dry-run=y` prints
+  them. The addon README records the P1 limits.
+
 ## Open questions
 
 1. Addon name/namespace: `esp-ndf` (repo `xmake-addons/esp-ndf`) or keep `ndf`.

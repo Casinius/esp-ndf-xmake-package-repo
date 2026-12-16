@@ -28,9 +28,12 @@ MEMORY
 
 /* Libraries never called from interrupts, flash operations or the panic path. Kept in RAM on purpose: printf
  * (panic report with the cache off), string (memcpy/memset everywhere), heap, ringbuf, div64, dsp, float, fpu. */
-#define XIP_LIB(S) *build?ndf?components?lib?strtod.c.o(S) *build?ndf?components?lib?bigint.c.o(S) *build?ndf?components?lib?stdlib.c.o(S) *build?ndf?components?lib?math.c.o(S) *build?ndf?components?lib?mathf.c.o(S) \
-                   *build?ndf?components?lib?double.c.o(S) *build?ndf?components?lib?md5.c.o(S) *build?ndf?components?lib?crc32.c.o(S) *build?ndf?components?lib?p256_comb.c.o(S) *build?ndf?components?lib?ecc.c.o(S) *build?ndf?components?lib?musl?*.c.o(S)
-#define XIP_ALL(S) *build?app?*.o(S) *build?ndf?components?drivers?storage?*.o(S) *build?ndf?components?lwip?*.o(S) *build?ndf?components?lwip?lwip?*.o(S) *build?ndf?components?wifi?*.o(S) *build?ndf?components?net?*.o(S) *build?ndf?components?tls?*.o(S)   /* "?" for the slash: no comment opener for cpp */
+/* the patterns match the object filename tail, not the build directory: an
+ * external project (the esp-ndf addon) keeps the SDK objects in its own object
+ * directory, not in build/ndf, e.g. .../components/lib/math.c.o */
+#define XIP_LIB(S) *components?lib?strtod.c.o(S) *components?lib?bigint.c.o(S) *components?lib?stdlib.c.o(S) *components?lib?math.c.o(S) *components?lib?mathf.c.o(S) \
+                   *components?lib?double.c.o(S) *components?lib?md5.c.o(S) *components?lib?crc32.c.o(S) *components?lib?p256_comb.c.o(S) *components?lib?ecc.c.o(S) *components?lib?musl?*.c.o(S)
+#define XIP_ALL(S) *build?app?*.o(S) *components?drivers?storage?*.o(S) *components?lwip?*.o(S) *components?lwip?lwip?*.o(S) *components?wifi?*.o(S) *components?net?*.o(S) *components?tls?*.o(S)   /* "?" for the slash: no comment opener for cpp */
 
 SECTIONS
 {
@@ -49,7 +52,7 @@ SECTIONS
     .flash.rodata ORIGIN(drom) + SIZEOF(.flash.text) : {   /* same flash offset as the end of the code */
         _flash_rodata_start = ABSOLUTE(.);
         XIP_LIB(.rodata .rodata.*)
-        *build?ndf?components?drivers?rf?rf_init.c.o(.rodata .rodata.*) *build?ndf?components?drivers?rf?rf_wifi.c.o(.rodata .rodata.*)   /* register replay tables (37 KB): read once per init */
+        *components?drivers?rf?rf_init.c.o(.rodata .rodata.*) *components?drivers?rf?rf_wifi.c.o(.rodata .rodata.*)   /* register replay tables (37 KB): read once per init */
 #if NDF_XIP == 2
         XIP_ALL(.rodata .rodata.*)
 #endif

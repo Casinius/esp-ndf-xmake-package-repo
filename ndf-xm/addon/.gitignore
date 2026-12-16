@@ -1,0 +1,4 @@
+build/
+build-noaccel/
+.xmake/
+*.swp
