@@ -17,8 +17,8 @@ xmake run             # flash, then the serial console
 ```
 
 This is phase **P1 (skeleton)**: one template (`ndf.blink`) and one verified
-acceptance project (`tests/projects/sysinfo`), plus the first batch of ported
-applications (see [Ported examples](#ported-examples)).  What is still missing
+acceptance project (`tests/projects/sysinfo`), plus the ported applications of
+batches 1 to 3 (see [Ported examples](#ported-examples)).  What is still missing
 is listed under [Not ported yet](#not-ported-yet).
 
 ## Layout
@@ -229,7 +229,7 @@ in-tree `irq_latency` images were unchanged after a clean rebuild.
 
 ## Ported examples
 
-Batches 1 and 2 of the per-application port.  `tests/projects/<name>/` holds a
+Batches 1 to 3 of the per-application port.  `tests/projects/<name>/` holds a
 self-contained copy of the application (its `*.c`/`*.S`/`*.cpp`, the headers it
 includes from its own directory, `ndf_config.h` and `app.cfg` when it has them —
 no symlink into the SDK) and an `xmake.lua` in the shape of the sysinfo
@@ -268,6 +268,35 @@ done
 | `usb_msc` | `examples/usb/usb_msc` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
 | `storage` | `examples/storage/storage` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
 | `bench` | `examples/system/bench` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
+| `rf_154` | `examples/rf/rf_154` | `stack0 = 8192, stack1 = 4096` (plus the copied `app.cfg` and `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
+| `rf_cal` | `examples/rf/rf_cal` | `stack1 = 4096` (plus the copied `app.cfg` and `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
+| `rf_selfcap` | `examples/rf/rf_selfcap` | `xip = "all", stack0 = 8192, stack1 = 1024, extra_includes = {"components/drivers/rf"}` (plus the copied `app.cfg` and `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
+| `rf_test` | `examples/rf/rf_test` | `extra_includes = {"components/drivers/rf"}` (no `ndf_config.h` in the tree) | 0 / 0 / 0 / 0 / 0 |
+| `rf_wifi` | `examples/rf/rf_wifi` | `stack0 = 8192, stack1 = 4096` (plus the copied `app.cfg` and `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
+| `rfctl` | `examples/rf/rfctl` | `xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf"}` (plus the copied `app.cfg`; the tree has no `ndf_config.h` here) | 0 / 0 / 0 / 0 / 0 |
+| `rfctl_uart` | `examples/rf/rfctl_uart` | `xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf", "rfctl"}` (plus the copied `app.cfg` and `ndf_config.h`; its `#include "../rfctl/main.c"` is resolved by the copied `rfctl/main.c`) | 0 / 0 / 0 / 0 / 0 |
+| `rf_afc` | `examples/rf_lab/rf_afc` | none (the defaults, plus the copied `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
+| `rf_dma` | `examples/rf_lab/rf_dma` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `rf_dumpinfo` | `examples/rf_lab/rf_dumpinfo` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `rf_hop` | `examples/rf_lab/rf_hop` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `rf_modem` | `examples/rf_lab/rf_modem` | `extra_includes = {"components/drivers/rf"}` (plus the copied `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
+| `rf_ota` | `examples/rf_lab/rf_ota` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `rf_ota_uart` | `examples/rf_lab/rf_ota_uart` | `extra_includes = {"components/drivers/rf", "rf_ota"}` (plus the copied `ndf_config.h`; its `#include "../rf_ota/main.c"` is resolved by the copied `rf_ota/main.c`) | 0 / 0 / 0 / 0 / 0 |
+| `rf_probe` | `examples/rf_lab/rf_probe` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `rf_range` | `examples/rf_lab/rf_range` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `rf_state` | `examples/rf_lab/rf_state` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+| `rf_state_uart` | `examples/rf_lab/rf_state_uart` | `extra_includes = {"components/drivers/rf"}` (plus the copied `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
+| `rf_txsweep` | `examples/rf_lab/rf_txsweep` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
+
+Batch 3 is the RF group: the seven `examples/rf` applications of this table
+(`rf_pkt` came with batch 2) and the twelve `examples/rf_lab` ones.  They keep
+the tree's defaults for everything the entry does not name — `rf_banks` stays
+`7` (only `rf_pkt` selects 6, its `app.cfg` says so) — and none of them needs a
+new rule parameter: `app.cfg`, `ndf_config.h`, the small stacks and the
+`components/drivers/rf` include directory are the existing knobs.  The two
+`*_uart` applications include the source of their sibling by a relative path,
+so the sibling's `main.c` is copied into a subdirectory of the same name and
+added to `extra_includes`, the trick `ble_gatts_multi` uses.
 
 `cpp = true` makes the rule compile `components/lib/cxx/cxx.cpp` and pass the
 engine's C++ flags (`-std=gnu++17 -fno-exceptions -fno-rtti
@@ -280,7 +309,7 @@ build uses.
   `esp-ndf-sdk`) and `packages/e/esp-ndf-sdk` (`NDF_SDK_DIR` payload), so the
   addon is installed locally and the SDK is found through `$NDF_SDK_DIR`.
 - Templates `ndf.unit`, `ndf.ble`, `ndf.wifi`; the application ports beyond
-  batch 2 (the rf/rf_lab and box3 groups of `apps.json`).
+  batch 3 (the box3 group of `apps.json`).
 - Namespaced tools: `menuconfig`, `partition`, `backtrace` (options are
   `xmake l @addon/esp-ndf/...`, or a plugin with a unique name like
   `ndf-partition`).
