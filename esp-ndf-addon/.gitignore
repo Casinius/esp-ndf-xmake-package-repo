@@ -1,0 +1,6 @@
+build/
+build-noaccel/
+.xmake/
+*.swp
+compile_commands.json
+.cache/

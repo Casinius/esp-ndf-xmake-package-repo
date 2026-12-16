@@ -1,0 +1,20 @@
+-- an application outside the SDK tree, built with the esp-ndf addon.
+--
+-- It is a copy of examples/usb/usb_cdc.  Its apps.json entry is the
+-- source of the parameters below:
+-- no SDK component and no defs: the default xip mode (lib) and the
+-- default stack sizes.
+-- The images must be byte-identical to the in-tree build.
+--
+--   export NDF_SDK_DIR=/path/to/esp-ndf-sdk
+--   xmake f --board=devkit
+--   xmake
+--   cmp build/app.bin $NDF_SDK_DIR/examples/usb/usb_cdc/build/app.bin
+--
+add_addons("esp-ndf")
+
+includes("@addon/esp-ndf/config")
+
+target("usb_cdc")
+    add_rules("@addon/esp-ndf/app", {})
+    add_files("*.c")
