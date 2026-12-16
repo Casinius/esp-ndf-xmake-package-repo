@@ -6,8 +6,12 @@
 #
 #   1. rebuild the in-tree oracle from scratch:  (cd "$SDK/$path" && rm -rf build && xmake -j8)
 #   2. copy tests/projects/<name> to a temporary directory outside the SDK,
-#      configure it with NDF_SDK_DIR="$SDK" xmake f --board=devkit -c and build
-#      it with xmake -j8
+#      configure it with `xmake f --board=devkit -c` and build it with
+#      `xmake -j8`.  The SDK and the toolchain come from the esp-ndf xmake
+#      package, so no NDF_SDK_DIR is needed; this script only hands the
+#      package the dev variables: NDF_ADDON_DIR (the local package repository
+#      of this tree) and NDF_SDK_DEVDIR (install the payload from this tree
+#      instead of downloading the release tarball)
 #   3. compare app.bin, loader.bin, rtcboot.bin, xip.bin and ota.bin with the
 #      oracle; the first difference fails the project and the run
 #
@@ -25,8 +29,11 @@
 #   -h, --help         this text
 #
 # Environment:
-#   NDF_SDK_DIR        the SDK tree; defaults to the repository this script
-#                      lives in (addon/tests/run.sh -> ndf-xm)
+#   NDF_SDK_DIR        the SDK tree of the in-tree oracle; defaults to the
+#                      repository this script lives in.  It is *not* passed to
+#                      the external builds: set it yourself to override the
+#                      SDK of the external build too (a debug switch, the
+#                      normal flow resolves the SDK from the package)
 #   TMPDIR             where the temporary directory is created (/tmp)
 #
 # Exit status: 0 when every selected project built and matched, 1 otherwise.
@@ -39,6 +46,8 @@ PROJECTS="$HERE/projects"
 IMAGES="app.bin loader.bin rtcboot.bin xip.bin ota.bin"
 
 SDK=${NDF_SDK_DIR:-$(cd "$HERE/../.." && pwd)}
+# the addon repository of this tree: its local xmake-repo holds the packages
+ADDON=$(cd "$HERE/.." && pwd)
 JOBS=8
 ORACLE=1
 ONLY=""
@@ -94,6 +103,14 @@ cleanup() {
 }
 FAILED=0
 trap cleanup EXIT
+
+# the environment of the external project: the package finds the local
+# repository and installs the SDK payload from this tree, no download
+BUILD_ENV=(env "NDF_ADDON_DIR=$ADDON" "NDF_SDK_DEVDIR=$SDK")
+# an explicitly exported NDF_SDK_DIR stays an override of the external SDK too
+if [ -n "${NDF_SDK_DIR:-}" ]; then
+    BUILD_ENV+=("NDF_SDK_DIR=$NDF_SDK_DIR")
+fi
 
 # the first difference of two images, as "<byte>/0x<offset>: project 0x<..>, oracle 0x<..>"
 # or "size <a> != <b> bytes"; empty when the files are equal
@@ -169,7 +186,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     if [ "$ORACLE" = 1 ]; then
         if [ "$DRY" = 1 ]; then
             echo "(cd $oracle && rm -rf build && xmake -j$JOBS)"
-        elif ! ( cd "$oracle" && rm -rf build && xmake -j"$JOBS" ) > "$LOGS/$name.oracle.log" 2>&1; then
+        elif ! ( cd "$oracle" && rm -rf build && xmake -j"$JOBS" ) > "$LOGS/$name.oracle.log" 2>&1 < /dev/null; then
             echo "FAIL $name: the in-tree oracle did not build (see $LOGS/$name.oracle.log)"
             show_log "$LOGS/$name.oracle.log"
             FAILED=$((FAILED + 1))
@@ -184,7 +201,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     # 2. the external project, in a copy outside the SDK tree
     dst="$WORK/$name"
     if [ "$DRY" = 1 ]; then
-        echo "(cd $dst && NDF_SDK_DIR=$SDK xmake f --board=devkit -c && NDF_SDK_DIR=$SDK xmake -j$JOBS)"
+        echo "(cd $dst && ${BUILD_ENV[*]} xmake f --board=devkit -c -y && ${BUILD_ENV[*]} xmake -j$JOBS)"
         echo "cmp $dst/build/app.bin $oracle/build/app.bin   # and loader.bin, rtcboot.bin, xip.bin, ota.bin"
         continue
     fi
@@ -198,15 +215,17 @@ while IFS= read -r line || [ -n "$line" ]; do
     # a stale build directory must never mask a configure problem
     rm -rf "$dst/build"
 
-    if ! ( cd "$dst" && NDF_SDK_DIR="$SDK" xmake f --board=devkit -c ) \
-            > "$LOGS/$name.config.log" 2>&1; then
+    # @note -y and </dev/null: the package install may ask a question, and a
+    # prompt would read the manifest of this very loop from stdin
+    if ! ( cd "$dst" && "${BUILD_ENV[@]}" xmake f --board=devkit -c -y ) \
+            > "$LOGS/$name.config.log" 2>&1 < /dev/null; then
         echo "FAIL $name: xmake f --board=devkit failed (see $LOGS/$name.config.log)"
         show_log "$LOGS/$name.config.log"
         FAILED=$((FAILED + 1))
         continue
     fi
-    if ! ( cd "$dst" && NDF_SDK_DIR="$SDK" xmake -j"$JOBS" ) \
-            > "$LOGS/$name.build.log" 2>&1; then
+    if ! ( cd "$dst" && "${BUILD_ENV[@]}" xmake -j"$JOBS" ) \
+            > "$LOGS/$name.build.log" 2>&1 < /dev/null; then
         echo "FAIL $name: xmake -j$JOBS failed (see $LOGS/$name.build.log)"
         show_log "$LOGS/$name.build.log"
         FAILED=$((FAILED + 1))

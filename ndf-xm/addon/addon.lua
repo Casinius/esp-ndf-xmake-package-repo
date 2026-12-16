@@ -6,11 +6,18 @@
 --
 --   xmake addon --install /path/to/ndf-xm/addon
 --   xmake create -t ndf.blink -l c myapp && cd myapp
---   NDF_SDK_DIR=/path/to/ndf-xm xmake f --board=devkit
---   NDF_SDK_DIR=/path/to/ndf-xm xmake
+--   xmake f --board=devkit
+--   xmake
 --
--- The payload lives in src/, so the addon repository can also keep tests and
--- documents next to it.
+-- The SDK, the cross compiler and esptool are xmake packages: a project
+-- requires `esp-ndf`, which depends on `xtensa-esp-elf`, `esptool` and
+-- `esp-ndf-sdk` (addon/xmake-repo/packages in this tree, published to
+-- xmake-repo in P3).  No environment variable is needed; a dev tree registers
+-- its local repository through $NDF_ADDON_DIR and installs the SDK payload
+-- from the tree through $NDF_SDK_DEVDIR.
+--
+-- The payload lives in src/, so the addon repository can also keep the local
+-- package repository, tests and documents next to it.
 
 addon("esp-ndf")
     set_description("The esp-ndf development addon, it provides the toolchain, the build rule, the options and the project templates of the esp-ndf boards.")

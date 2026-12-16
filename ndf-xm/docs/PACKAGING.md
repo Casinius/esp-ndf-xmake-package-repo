@@ -129,6 +129,7 @@ target("myapp")
 | P0 | engine split; in-tree `xmake.lua` drives the new rule; link patterns fixed; images still byte-identical | 2–3 days |
 | P1 | addon repo skeleton (`addon.lua`, toolchain, rule, `includes/config`, blink template); `xmake addon --install ./repo`; build/flash/monitor on the devkit | 2–3 days |
 | P2 | `esp-ndf-sdk` + `esp-ndf` packages on xmake-repo; `NDF_SDK_DIR`; tools from the SDK payload; unit/ble/wifi templates; namespaced `partition`/`menuconfig` tools | 2–3 days |
+| P2a | local package repository + package-based resolution, no `NDF_SDK_DIR` in the user path (this branch) | done |
 | P3 | publish in `xmake-addons`; CI builds every template for devkit/box3 with the pinned toolchain; `xmake-addons.lock` docs | 1–2 days |
 
 ### Status on `ndf-sdk-package`
@@ -140,6 +141,29 @@ target("myapp")
   and `addon/tests/projects/sysinfo` produces the same five images as the in-tree `examples/system/sysinfo`
   (`cmp` exit 0). `xmake install`/`xmake run` construct the `write_flash`/monitor commands; `--dry-run=y` prints
   them. The addon README records the P1 limits.
+- **P2a done (packages, no environment variable)**: `addon/xmake-repo/` is the local xmake repository of the two
+  packages,
+  - `packages/e/esp-ndf-sdk` (`library`): installs the SDK payload (`components/`, `xmake/`, `tools/`,
+    `boards.json`, `LICENSE`) and exports `NDF_SDK_DIR`. Release source is the versioned tarball
+    `…/releases/download/v$(version)/esp-ndf-sdk-$(version).tar.gz` (checksum placeholder until P3). A dev tree
+    sets `$NDF_SDK_DEVDIR`, and `on_source` drops the urls and installs the payload from that directory
+    (symlinked) — no download, no network.
+  - `packages/e/esp-ndf` (`toolchain`): `on_load` adds `xtensa-esp-elf`, `esptool`, `esp-ndf-sdk`; `on_install`
+    exports `NDF_GCC_PREFIX` and puts the compiler/esptool bin directories on `PATH`; `on_test` runs
+    `xtensa-esp32s3-elf-gcc --version` and `esptool version`. `NDF_SDK_DIR` reaches the user through the
+    `esp-ndf-sdk` library dependency (xmake exports a library dep's envs through its dependent package), so the
+    value is always the SDK install of *this* project and is not frozen into the globally installed `esp-ndf`
+    manifest.
+  The addon include declares `add_requires("esp-ndf")` (and, dev only, registers the local repository from
+  `$NDF_ADDON_DIR`), and `private/project.lua` resolves the SDK as `--sdk_dir` → `$NDF_SDK_DIR` →
+  `esp-ndf-sdk` package → the enclosing tree; `private/xtensa.lua` takes the compiler from the
+  `xtensa-esp-elf` package (prefix from `NDF_GCC_PREFIX`) and only then falls back to `~/.espressif/...`.
+  `tests/run.sh` builds every project through the package without `NDF_SDK_DIR`, and `tests/projects/rtc_hold`
+  is the documented no-env flow. Known xmake 3.1.2 quirk: `xmake require --info esp-ndf` fails in a project
+  configured for the `cross` platform (`no any matched platform for this package`); the same project is
+  inspected in a host-plat scratch project, through `xmake l` and through the installed `manifest.txt` (the
+  README says how). The P3 TODO is the release itself: the tarball, its checksum, publishing to
+  `xmake-repo`/`xmake-addons`, CI for the templates and the `xmake-addons.lock` notes.
 
 ## Open questions
 

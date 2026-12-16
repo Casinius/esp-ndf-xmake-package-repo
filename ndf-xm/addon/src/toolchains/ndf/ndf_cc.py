@@ -15,9 +15,12 @@ what produces the object file; the first pass only exists to be modified.
 Everything else (--version, -E, -S, -M., .S inputs, linking, probes) is passed
 straight through to the real compiler.  The real compiler is
 
-    $NDF_XTENSA_BIN/xtensa-esp32s3-elf-{gcc,g++}     (set by the toolchain)
+    $NDF_XTENSA_BIN/$NDF_GCC_PREFIX{gcc,g++}         (set by the toolchain)
     $NDF_XTENSA/bin/...                              (--xtensa / env NDF_XTENSA)
     $HOME/.espressif/tools/xtensa-esp-elf/esp-15.2.0_20251204/xtensa-esp-elf/bin
+
+$NDF_GCC_PREFIX is the prefix of the cross compiler the esp-ndf package
+exports (xtensa-esp32s3-elf- when it is not set).
 """
 import os
 import re
@@ -48,8 +51,8 @@ DEP_FLAGS = {"-MMD", "-MD", "-MP", "-MG", "-M"}
 
 def real_cc():
     """The compiler behind the front end."""
-    name = "xtensa-esp32s3-elf-g++" if os.path.basename(sys.argv[0]).endswith("g++") \
-        else "xtensa-esp32s3-elf-gcc"
+    prefix = os.environ.get("NDF_GCC_PREFIX") or "xtensa-esp32s3-elf-"
+    name = prefix + ("g++" if os.path.basename(sys.argv[0]).endswith("g++") else "gcc")
     bindir = os.environ.get("NDF_XTENSA_BIN")
     if not bindir:
         root = os.environ.get("NDF_XTENSA") or DEFAULT_ROOT

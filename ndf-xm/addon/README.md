@@ -9,23 +9,32 @@ the in-tree application:
 ```
 xmake addon --install "$PWD"
 xmake create -t ndf.blink -l c myapp && cd myapp
-export NDF_SDK_DIR=/path/to/ndf-xm
 xmake f --board=devkit
 xmake                 # app.elf, loader.bin, rtcboot.bin, app.bin, xip.bin, ota.bin, partitions.bin
 xmake install         # flash
 xmake run             # flash, then the serial console
 ```
 
-This is phase **P1 (skeleton)**: one template (`ndf.blink`), the acceptance
-project (`tests/projects/sysinfo`) and the 40 ported applications of batches 1
-to 4 (see [Ported examples](#ported-examples)), plus the suite that rebuilds
-and compares all of them (`tests/run.sh`, see [Test suite](#test-suite)).  What
-is still missing is listed under [Not ported yet](#not-ported-yet).
+No environment variable is needed: `add_requires("esp-ndf")` installs the SDK
+payload (`esp-ndf-sdk`), the cross compiler (`xtensa-esp-elf`) and esptool
+(`esptool`) as xmake packages, the same way `esp32-devel` binds the esp-idf
+toolchain.  `$NDF_SDK_DIR` is only an override.
+
+This is phase **P2 (packaging)**: two xmake packages
+([`xmake-repo/`](xmake-repo/README.md)) replace the `$NDF_SDK_DIR` requirement,
+one template (`ndf.blink`), the acceptance project (`tests/projects/sysinfo`)
+and the 40 ported applications of batches 1 to 4 (see
+[Ported examples](#ported-examples)), plus the suite that rebuilds and
+compares all of them (`tests/run.sh`, see [Test suite](#test-suite)) — now
+through the package, with no `NDF_SDK_DIR`.  What is still missing is listed
+under [Not ported yet](#not-ported-yet).
 
 ## Layout
 
 ```
 addon.lua                          addon("esp-ndf") set_sourcedir("src")
+xmake-repo/packages/e/esp-ndf/     the toolchain package: xtensa-esp-elf + esptool + esp-ndf-sdk
+xmake-repo/packages/e/esp-ndf-sdk/ the SDK payload (components/, xmake/, tools/), NDF_SDK_DIR
 src/toolchains/ndf/                the cross toolchain + the two-stage front end
 src/rules/ndf/xmake.lua            the application rule (`@addon/esp-ndf/app`)
 src/includes/config/xmake.lua      the options (`@addon/esp-ndf/config`)
@@ -38,24 +47,30 @@ tests/run.sh                       the suite: oracle, external build, cmp of the
 ```
 
 The rule does not reimplement the build: it configures the target through
-`$NDF_SDK_DIR/xmake/engine.lua`, which is the same engine the in-tree
-`xmake.lua` uses (`xmake/ndf.lua`).  Source lists, flags, `link.ld`
-preprocessing and the image steps are shared, so for the same configuration
-the images are byte-identical.
+`<sdk>/xmake/engine.lua`, which is the same engine the in-tree `xmake.lua`
+uses (`xmake/ndf.lua`).  Source lists, flags, `link.ld` preprocessing and the
+image steps are shared, so for the same configuration the images are
+byte-identical.  `<sdk>` is the install directory of the `esp-ndf-sdk`
+package.
 
 ## Requirements
 
 | What | Where |
 |---|---|
 | xmake | 3.1.2 or newer |
-| SDK tree | `$NDF_SDK_DIR` (or `xmake f --sdk_dir=<dir>`); contains `components/`, `xmake/`, `tools/` |
-| xtensa compiler | the `xtensa-esp-elf` xmake package, or `$NDF_XTENSA`, or `xmake f --xtensa=<dir>`, or `~/.espressif/tools/xtensa-esp-elf/*/xtensa-esp-elf/bin` |
-| esptool | the `esptool` xmake package, `$NDF_ESPTOOL`, or `PATH` |
+| `esp-ndf` package | `xmake-repo/packages/e/esp-ndf` (published to xmake-repo in P3), installed by `add_requires("esp-ndf")` |
+| SDK tree | the `esp-ndf-sdk` package of the dependency chain; `--sdk_dir=<dir>` and `$NDF_SDK_DIR` override it; contains `components/`, `xmake/`, `tools/` |
+| xtensa compiler | the `xtensa-esp-elf` package (a dependency of `esp-ndf`); `$NDF_XTENSA`, `xmake f --xtensa=<dir>` and `~/.espressif/tools/xtensa-esp-elf/*/...` override it |
+| esptool | the `esptool` package (a dependency of `esp-ndf`); `$NDF_ESPTOOL` and `PATH` override it |
 | serial port | `--port=/dev/ttyUSB0`, or `boards.json` in the SDK |
 
-`NDF_SDK_DIR` is required outside the SDK tree.  When the project is inside
-the `ndf-xm` repository the addon finds the SDK by walking up the directory
-tree (it looks for `xmake/ndf.lua` + `components/`).
+The SDK of a build is resolved in this order:
+
+1. `xmake f --sdk_dir=<dir>` (explicit),
+2. `$NDF_SDK_DIR`,
+3. the `esp-ndf-sdk` package the project installed (the normal case),
+4. when the project sits inside the `ndf-xm` repository, the tree the addon
+   finds by walking up (it looks for `xmake/ndf.lua` + `components/`).
 
 ## Install the addon
 
@@ -81,9 +96,29 @@ The addon declares `serial-tools` as a dependency.  If it is not installed,
 cd /tmp
 xmake create -t ndf.blink -l c ndf-blink     # relative name; an absolute path is joined to the cwd
 cd ndf-blink
-export NDF_SDK_DIR=/path/to/ndf-xm
-xmake f --board=devkit
+xmake f --board=devkit                        # installs the packages on the way
+xmake
 ```
+
+`xmake f` installs `esp-ndf` and its dependencies (`esp-ndf-sdk`,
+`xtensa-esp-elf`, `esptool`) into the project's `build/.packages` (the local
+SDK payload) and the xmake package cache (the tools), then resolves the SDK
+and the compiler from their environment.  To see what a configured project
+got:
+
+```sh
+# the SDK payload of this project: envs.NDF_SDK_DIR
+cat build/.packages/e/esp-ndf-sdk/*/*/manifest.txt
+
+# the toolchain package: deps, NDF_GCC_PREFIX, PATH
+cat ~/.xmake/packages/e/esp-ndf/latest/*/manifest.txt
+```
+
+`xmake require --info esp-ndf` prints the same dependency chain
+(`esp-ndf -> xtensa-esp-elf, esptool, esp-ndf-sdk`) and the exported envs, but
+xmake 3.1.2 refuses to resolve it in a project configured for the `cross`
+platform (`no any matched platform for this package(esp-ndf)`); run it from a
+host project that requires the package.
 
 > xmake 3.1.2 resolves the *outermost* `xmake.lua` when a project is nested
 > inside another xmake project.  The acceptance project lives under
@@ -138,7 +173,7 @@ options override them, in that order.
 | `--monitor_baud` | `115200` | monitor baud rate |
 | `--xtensa` | directory | real xtensa compiler root |
 | `--esptool` | path | esptool to use |
-| `--sdk_dir` | directory | SDK tree (`$NDF_SDK_DIR` wins) |
+| `--sdk_dir` | directory | SDK tree (wins over `$NDF_SDK_DIR` and the package) |
 | `--dry-run` | `y`, `n` | print the flash/monitor commands, do not run them |
 
 ## Build, flash, monitor
@@ -175,45 +210,77 @@ xmake install -y
 `serial-tools` addon (or the pyserial miniterm fallback).  There is no
 `xmake flash` plugin: plugin names are global.
 
-## Acceptance (P1)
+## Dev tree (the local repository)
+
+The packages of [`xmake-repo/`](xmake-repo/README.md) are published to
+`xmake-repo` in P3.  Until then a working tree registers its own repository
+and installs the SDK payload from the tree instead of a release tarball.  Two
+variables do that, and **only** the addon reads them:
+
+| Variable | Read by | Meaning |
+|---|---|---|
+| `NDF_ADDON_DIR` | `includes("@addon/esp-ndf/config")` and the test projects | the addon repository of the tree; its `xmake-repo/` is registered as `esp-ndf-local` |
+| `NDF_SDK_DEVDIR` | the `esp-ndf-sdk` package (`on_source`/`on_install`) | install the payload from this tree (symlinked, no download) instead of the release tarball |
+
+```sh
+cd ndf-xm/addon && xmake addon --install "$PWD"
+cd /tmp && xmake create -t ndf.blink -l c ndf-blink && cd ndf-blink
+export NDF_ADDON_DIR=/path/to/ndf-xm/addon      # dev only
+export NDF_SDK_DEVDIR=/path/to/ndf-xm           # dev only
+xmake f --board=devkit && xmake
+```
+
+After editing the SDK, uninstall the payload to get the new tree (the dev
+install is a symlink, but the engine caches nothing across builds, so a plain
+rebuild is usually enough):
+
+```sh
+xmake require --uninstall esp-ndf-sdk
+```
+
+A user project in the release case needs neither variable nor a repository
+line: `xmake addon --install esp-ndf` resolves the addon from
+`xmake-addons`, `add_requires("esp-ndf")` resolves the packages from
+`xmake-repo`, and the SDK is the `esp-ndf-sdk` package payload.
+
+## Acceptance (P2)
 
 ```sh
 # 1. install
 cd ndf-xm/addon && xmake addon --install "$PWD" && xmake addon --list
 
-# 2. external project, images byte-identical to the in-tree sysinfo
-cd tests/projects/sysinfo
-export NDF_SDK_DIR=$PWD/../../../..
-xmake f -P . --board=devkit -c
-xmake -P .
+# 2. the suite: an external project through the package, no NDF_SDK_DIR
+bash tests/run.sh --only rtc_hold                 # oracle + cmp of five images
+bash tests/run.sh --only 'box3_*' --no-oracle
+
+# 3. a fresh copy of a test project, outside the tree
+rm -rf /tmp/ndf-pkg-rtc_hold
+cp -r tests/projects/rtc_hold /tmp/ndf-pkg-rtc_hold
+cd /tmp/ndf-pkg-rtc_hold
+NDF_ADDON_DIR=/path/to/ndf-xm/addon NDF_SDK_DEVDIR=/path/to/ndf-xm \
+    xmake f --board=devkit -c
+NDF_ADDON_DIR=/path/to/ndf-xm/addon NDF_SDK_DEVDIR=/path/to/ndf-xm xmake -j8
 for f in app.bin loader.bin rtcboot.bin xip.bin ota.bin; do
-    cmp build/$f ../../../../examples/system/sysinfo/build/$f || echo "DIFF $f"
+    cmp build/$f /path/to/ndf-xm/examples/system/rtc_hold/build/$f
 done
 
-# 3. template
-cd /tmp && xmake create -t ndf.blink -l c ndf-blink && cd ndf-blink
-export NDF_SDK_DIR=/path/to/ndf-xm
-xmake f --board=devkit && xmake
+# 4. the dependency chain and the exported environments
+xmake require --info esp-ndf      # in a host project, see "Create and configure"
+cat build/.packages/e/esp-ndf-sdk/*/*/manifest.txt
+cat ~/.xmake/packages/e/esp-ndf/latest/*/manifest.txt
 
-# 4. in-tree regression
-cd ndf-xm/examples/system/sysinfo && xmake
-cd ndf-xm/components/arch/test_apps/irq_latency && xmake
-
-# 5. flash command
-xmake f --dry-run=y && xmake install -y
+# 5. in-tree regression (unchanged: the in-tree build uses xmake/ndf.lua)
+cd /path/to/ndf-xm/examples/system/sysinfo && xmake
+cd /path/to/ndf-xm/components/arch/test_apps/irq_latency && xmake
 ```
-
-The P1 verification produced `cmp` exit code `0` for all five images of the
-external sysinfo project against `examples/system/sysinfo/build/`, and the
-in-tree `irq_latency` images were unchanged after a clean rebuild.
 
 ## How it works (and what differs from esp32-devel)
 
 - The rule binds the toolchain in `on_load` (`target:set("toolchains",
   "@addon/esp-ndf/ndf")` + `{packages = "esp-ndf"}`), as esp32-devel does.
-  The `esp-ndf` package does not exist until P2; `toolchain:packages()`
-  returns nothing until the project declares it, and the toolchain then falls
-  back to the local xtensa installation.
+  The include also declares the package (`add_requires("esp-ndf")`), so the
+  toolchain always has it; `$NDF_SDK_DIR`/`--sdk_dir`/`$NDF_XTENSA` remain
+  overrides on top of the package environment.
 - The C/C++ compiler is the two-stage front end (`ndf-xtensa-gcc`,
   `ndf-xtensa-g++`, `ndf_cc.py`) shipped in `src/toolchains/ndf/`, because the
   addon installer only copies the known payload directories (`toolchains`,
@@ -229,6 +296,15 @@ in-tree `irq_latency` images were unchanged after a clean rebuild.
 - `xmake install` mirrors the tree's `write_flash` command and appends the
   partition table at `part_table_addr` (the tree flashes it only with
   `xmake partition`).
+- The package payload is the SDK sources, not a prebuilt library: the build
+  configuration (xip, `--no-accel`, stacks, boot/OTA layout) is resolved at
+  link time.  `esp-ndf-sdk` installs `components/`, `xmake/`, `tools/`,
+  `boards.json` and `LICENSE`; the applications and the addon stay in the
+  repository.
+- In dev mode `esp-ndf-sdk` is a *source-embed* package, so xmake installs it
+  into the project's `build/.packages` (symlinks into the tree) rather than
+  the global cache; the release tarball installs globally like any other
+  package.
 
 ## Ported examples
 
@@ -243,11 +319,12 @@ acceptance project.  The parameters are the fields of the application's
 # in-tree oracle, clean
 cd ndf-xm/<app> && rm -rf build && xmake -j8
 
-# the external project
+# the external project (dev tree: the two NDF_* dev variables, never NDF_SDK_DIR)
 rm -rf /tmp/ndf-<name> && cp -r ndf-xm/addon/tests/projects/<name> /tmp/ndf-<name>
 cd /tmp/ndf-<name>
-NDF_SDK_DIR=/path/to/ndf-xm xmake f --board=devkit -c
-NDF_SDK_DIR=/path/to/ndf-xm xmake
+NDF_ADDON_DIR=/path/to/ndf-xm/addon NDF_SDK_DEVDIR=/path/to/ndf-xm \
+    xmake f --board=devkit -c
+NDF_ADDON_DIR=/path/to/ndf-xm/addon NDF_SDK_DEVDIR=/path/to/ndf-xm xmake
 for f in app.bin loader.bin rtcboot.bin xip.bin ota.bin; do
     cmp build/$f /path/to/ndf-xm/<app>/build/$f
 done
@@ -330,8 +407,9 @@ the nineteen RF applications and the five of the box3 group).
 1. rebuilds the in-tree oracle from scratch: `(cd "$SDK/$path" && rm -rf build
    && xmake -j8)`,
 2. copies `tests/projects/<name>` to a `mktemp -d` directory outside the SDK,
-   configures it with `NDF_SDK_DIR="$SDK" xmake f --board=devkit -c` and builds
-   it with `xmake -j8`,
+   configures it with `xmake f --board=devkit -c` and builds it with
+   `xmake -j8`, with `NDF_ADDON_DIR`/`NDF_SDK_DEVDIR` in the environment (the
+   SDK, the compiler and esptool come from the `esp-ndf` package),
 3. `cmp`s `app.bin`, `loader.bin`, `rtcboot.bin`, `xip.bin` and `ota.bin`
    against the oracle; the first difference stops the project and the run, and
    is printed with the image name and the byte offset,
@@ -349,6 +427,12 @@ bash tests/run.sh --only 'box3_*' --dry-run   # print the commands only
 NDF_SDK_DIR=/path/to/ndf-xm bash tests/run.sh  # SDK elsewhere
 ```
 
+The external builds run through the package: the script exports
+`NDF_ADDON_DIR` (its own `..`, so the projects register the local repository)
+and `NDF_SDK_DEVDIR` (the oracle tree, so `esp-ndf-sdk` installs from it and
+nothing is downloaded).  It does **not** export `NDF_SDK_DIR`; if you set it
+yourself it is passed to the external builds too, as an override.
+
 | Option | Meaning |
 |---|---|
 | `--no-oracle` | skip step 1; requires an existing `$SDK/$path/build/app.bin` |
@@ -360,13 +444,13 @@ NDF_SDK_DIR=/path/to/ndf-xm bash tests/run.sh  # SDK elsewhere
 The temporary directory is removed on success; on a failure it is kept and its
 path printed, together with the tail of the failing log.  The exit status is 0
 only when every selected project built and matched.  `NDF_SDK_DIR` selects the
-SDK; without it the script uses the tree it lives in.
+tree of the *oracle*; without it the script uses the tree it lives in.
 
 ## Not ported yet
 
-- `packages/e/esp-ndf` (toolchain kind: `xtensa-esp-elf`, `esptool`,
-  `esp-ndf-sdk`) and `packages/e/esp-ndf-sdk` (`NDF_SDK_DIR` payload), so the
-  addon is installed locally and the SDK is found through `$NDF_SDK_DIR`.
+- Publishing the two packages to `xmake-repo` and the addon to
+  `xmake-addons` (P3): the release tarball, its checksum, CI for the
+  templates and the `xmake-addons.lock` documentation.
 - Templates `ndf.unit`, `ndf.ble`, `ndf.wifi`; the applications outside
   `examples/` (the 97 `apps.json` entries under `components/*/test_apps` and
   `tests/`).  Every `examples/` application is ported.

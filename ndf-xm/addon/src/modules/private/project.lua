@@ -7,14 +7,19 @@
 -- xmake f options are the build switches (board, xip, stack0/stack1,
 -- no-accel, ...), and <project>/app.cfg
 -- is the menuconfig file the tree also reads.  The SDK engine
--- (xmake/engine.lua in $NDF_SDK_DIR) builds the target from the resolved
+-- (xmake/engine.lua of the SDK tree) builds the target from the resolved
 -- table, so an external project and the in-tree build share the same code.
+--
+-- The SDK tree itself comes from the esp-ndf-sdk xmake package (the dependency
+-- of the esp-ndf package the project requires), so no environment variable is
+-- needed; --sdk_dir and $NDF_SDK_DIR are explicit overrides.
 --
 -- @file        project.lua
 --
 
 local config = import("core.project.config")
 local addon = import("core.package.addon")
+local project = import("core.project.project")
 
 local board = import("@self.private.board")
 local xtensa = import("@self.private.xtensa")
@@ -29,13 +34,40 @@ local function unset(v)
     return v == nil or v == "" or v == "auto"
 end
 
--- the SDK tree: $NDF_SDK_DIR, --sdk_dir, or the tree which contains this addon
--- (when working inside the esp-ndf repository)
+-- the esp-ndf package of this project, nil until the project requires it
+local function required()
+    return project.required_package("esp-ndf")
+end
+
+-- the SDK tree as the esp-ndf-sdk package installed it: the package exports
+-- NDF_SDK_DIR, and xmake exports it through esp-ndf (its library dependency),
+-- so the value always belongs to this project
+local function packagedir()
+    local pkg = required()
+    if not pkg then return nil end
+    for _, dir in ipairs(table.wrap((pkg:envs() or {}).NDF_SDK_DIR)) do
+        if dir and dir ~= "" and os.isfile(path.join(dir, "xmake/ndf.lua"))
+                and os.isdir(path.join(dir, "components")) then
+            return dir
+        end
+    end
+    return nil
+end
+
+-- the SDK tree, in this order:
+--   1. `xmake f --sdk_dir=<dir>`
+--   2. `$NDF_SDK_DIR`
+--   3. the esp-ndf-sdk package (the normal case, no variable needed)
+--   4. the tree which contains the project, when working inside the esp-ndf
+--      repository
 function sdkdir()
-    local given = os.getenv("NDF_SDK_DIR")
+    local given = config.get("sdk_dir")
     if not unset(given) then return path.absolute(given) end
 
-    given = config.get("sdk_dir")
+    given = os.getenv("NDF_SDK_DIR")
+    if not unset(given) then return path.absolute(given) end
+
+    given = packagedir()
     if not unset(given) then return path.absolute(given) end
 
     local function search(start)
@@ -51,7 +83,8 @@ function sdkdir()
     end
 
     return search(os.projectdir()) or search(os.scriptdir()) or
-        raise("esp-ndf: cannot find the SDK, please set $NDF_SDK_DIR to the ndf-xm tree")
+        raise("esp-ndf: cannot find the SDK: install the esp-ndf package (xmake addon --install esp-ndf), " ..
+              "or pass --sdk_dir=<ndf-xm tree>")
 end
 
 -- import the SDK engine of the current SDK tree

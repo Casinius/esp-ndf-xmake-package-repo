@@ -103,10 +103,21 @@ option_end()
 set_defaultplat("cross")
 set_defaultarchs("cross|xtensa")
 
--- P2 binds the SDK and the cross toolchain through the esp-ndf package:
+-- the SDK and the cross toolchain come from the esp-ndf package, the same way
+-- esp32-devel binds the esp-idf toolchain:
 --
---   add_requires("esp-ndf", {configs = {board = get_config("board") or "devkit"}})
+--   esp-ndf (toolchain) -> xtensa-esp-elf, esptool, esp-ndf-sdk
 --
--- The rule already passes `{packages = "esp-ndf"}` to the toolchain, which
--- picks the package up as soon as the project declares it; until the package
--- exists the toolchain falls back to $NDF_SDK_DIR and the local xtensa-esp-elf.
+-- The rule hands the package to the toolchain (`{packages = "esp-ndf"}`) and
+-- resolves $NDF_SDK_DIR / $NDF_GCC_PREFIX from it, so a project needs no
+-- environment variable at all.  In the release the package comes from
+-- xmake-repo; a dev tree registers its local repository first.
+local addondir = os.getenv("NDF_ADDON_DIR")
+if addondir and addondir ~= "" then
+    local repodir = path.absolute(path.join(addondir, "xmake-repo"))
+    if os.isdir(repodir) then
+        add_repositories("esp-ndf-local " .. repodir)
+    end
+end
+
+add_requires("esp-ndf")

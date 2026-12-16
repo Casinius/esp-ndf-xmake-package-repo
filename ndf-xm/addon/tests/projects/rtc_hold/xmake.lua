@@ -4,11 +4,28 @@
 -- component, no defs, the default stack sizes): the images must be
 -- byte-identical to the in-tree build.
 --
---   export NDF_SDK_DIR=/path/to/ndf-xm
---   xmake f --board=devkit
---   xmake
---   cmp build/app.bin $NDF_SDK_DIR/examples/system/rtc_hold/build/app.bin
+-- This is the no-environment-variable flow of P2: the SDK, the compiler and
+-- esptool come from the esp-ndf xmake package, which depends on
+-- xtensa-esp-elf, esptool and esp-ndf-sdk.  A dev tree registers its local
+-- package repository; once the packages are published (P3) the two lines
+-- below are not needed at all and the project is just:
 --
+--   add_addons("esp-ndf")
+--   includes("@addon/esp-ndf/config")
+--
+--   $ xmake f --board=devkit
+--   $ xmake
+--   $ cmp build/app.bin <ndf-xm>/examples/system/rtc_hold/build/app.bin
+--
+-- Dev only: NDF_ADDON_DIR points at the addon repository of a working tree
+-- (the directory that holds xmake-repo/), NDF_SDK_DEVDIR at the SDK tree the
+-- package installs its payload from (`tests/run.sh` exports both).
+--
+local addondir = os.getenv("NDF_ADDON_DIR")
+if addondir and addondir ~= "" then
+    add_repositories("esp-ndf-local " .. path.join(path.absolute(addondir), "xmake-repo"))
+end
+
 add_addons("esp-ndf")
 
 includes("@addon/esp-ndf/config")

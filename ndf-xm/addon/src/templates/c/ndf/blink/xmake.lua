@@ -1,7 +1,9 @@
 -- the addon is installed automatically when the project is loaded
 add_addons("esp-ndf")
 
--- the board/port/baud/xip options (and, from P2, the esp-ndf package)
+-- the board/port/baud/xip options, the esp-ndf package (SDK, compiler,
+-- esptool) and the local repository of a dev tree, see
+-- "$NDF_ADDON_DIR/xmake-repo"
 includes("@addon/esp-ndf/config")
 
 target("${TARGET_NAME}")
