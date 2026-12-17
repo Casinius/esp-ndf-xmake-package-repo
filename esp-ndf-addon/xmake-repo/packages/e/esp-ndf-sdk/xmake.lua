@@ -53,8 +53,31 @@ package("esp-ndf-sdk")
     -- clearing the urls keeps it from fetching the release tarball at all
     -- (an empty url list also makes the package a "source embed" one, which
     -- xmake installs into the project's build/.packages).
+    -- dev: the repository of a working tree sits next to the SDK tree
+    -- (esp-ndf-addon/xmake-repo/... and esp-ndf-sdk/), so the checkout is found
+    -- without any environment variable: walk up from this package file and use
+    -- the first sibling that looks like the SDK (components/ + xmake/engine.lua).
+    local function find_dev_sdk()
+        local dir = os.scriptdir()
+        for _ = 1, 8 do
+            dir = path.directory(dir)
+            local parent = path.directory(dir)
+            for _, name in ipairs({"esp-ndf-sdk", "ndf-xm"}) do
+                local sdk = path.join(parent, name)
+                if os.isfile(path.join(sdk, "xmake", "engine.lua")) and
+                   os.isdir(path.join(sdk, "components")) then
+                    return sdk
+                end
+            end
+            if not dir or dir == "" then break end
+        end
+    end
+
     on_source(function (package)
         local devdir = os.getenv("NDF_SDK_DEVDIR")
+        if not (devdir and devdir ~= "") then
+            devdir = find_dev_sdk()
+        end
         if devdir and devdir ~= "" and os.isdir(path.absolute(devdir)) then
             package:set("sourcedir", path.absolute(devdir))
             package:set("urls", {})

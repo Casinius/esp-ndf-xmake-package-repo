@@ -220,20 +220,36 @@ xmake install -y
 
 The packages of [`xmake-repo/`](xmake-repo/README.md) are published to
 `xmake-repo` in P3.  Until then a working tree registers its own repository
-and installs the SDK payload from the tree instead of a release tarball.  Two
-variables do that, and **only** the addon reads them:
+**once per machine**; projects then need no variable at all:
+
+```sh
+xrepo add-repo esp-ndf-local /path/to/esp-ndf-addon/xmake-repo   # once
+cd esp-ndf-addon && xmake addon --install "$PWD"                 # the addon
+cd /tmp && xmake create -t ndf.blink -l c ndf-blink && cd ndf-blink
+xmake f --board=devkit && xmake                                   # no export needed
+```
+
+The `esp-ndf-sdk` package finds the SDK tree of the same checkout by itself:
+it walks up from its own file and uses the sibling `esp-ndf-sdk/` (the one
+that holds `components/` and `xmake/engine.lua`), so the payload is
+symlinked from the tree and nothing is downloaded.  Two variables remain as
+overrides, and **only** the addon/tests read them:
 
 | Variable | Read by | Meaning |
 |---|---|---|
-| `NDF_ADDON_DIR` | `includes("@addon/esp-ndf/config")` and the test projects | the addon repository of the tree; its `xmake-repo/` is registered as `esp-ndf-local` |
-| `NDF_SDK_DEVDIR` | the `esp-ndf-sdk` package (`on_source`/`on_install`) | install the payload from this tree (symlinked, no download) instead of the release tarball |
+| `NDF_ADDON_DIR` | `includes("@addon/esp-ndf/config")` and the test projects | register this addon repository's `xmake-repo/` as `esp-ndf-local` for one project (the equivalent of the one-time `xrepo add-repo`) |
+| `NDF_SDK_DEVDIR` | the `esp-ndf-sdk` package (`on_source`/`on_install`) | install the payload from this tree instead of the auto-detected sibling (or the release tarball) |
+
+### `error: no any matched platform for this package(esp-ndf)!`
+
+This is xmake's way of saying the `esp-ndf` package could not be resolved
+from any repository (a dev tree that was never registered, or a broken
+package left over from an aborted install).  Register the local repository as
+above, or remove the stale one:
 
 ```sh
-cd esp-ndf-addon && xmake addon --install "$PWD"
-cd /tmp && xmake create -t ndf.blink -l c ndf-blink && cd ndf-blink
-export NDF_ADDON_DIR=/path/to/esp-ndf-addon     # dev only
-export NDF_SDK_DEVDIR=/path/to/esp-ndf-sdk      # dev only
-xmake f --board=devkit && xmake
+xrepo rm-repo esp-ndf-local && xrepo add-repo esp-ndf-local /path/to/esp-ndf-addon/xmake-repo
+xmake require --uninstall esp-ndf esp-ndf-sdk    # if a stale install remains
 ```
 
 After editing the SDK, uninstall the payload to get the new tree (the dev
