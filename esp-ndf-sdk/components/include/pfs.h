@@ -8,6 +8,9 @@
  * ping-pong halves, compacted into the other half when full (the new half counts only once its COMMIT record is
  * written). Unflushed or torn records fail their CRC and are ignored. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "fat.h"
 #include "partition.h"
@@ -33,3 +36,7 @@ void pfs_info(uint32_t *total_bytes, uint32_t *used_bytes);
 /* test hook: after n more flash program/erase operations, the next one is torn (half the bytes programmed, or the
  * erase not done) and every later one fails, as if the power was cut. -1 = off. Remount to "power up" again. */
 void pfs_fault_after(int n);
+
+#ifdef __cplusplus
+}
+#endif

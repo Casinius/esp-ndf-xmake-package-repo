@@ -2,6 +2,9 @@
  * Counts are extended to 32 bits in software without gaps: the hardware
  * 16-bit counter wraps at +-PCNT_WRAP and an IRQ accumulates. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 #define PCNT_UNITS 4
@@ -34,3 +37,7 @@ int  pcnt_step_notify(int unit, int32_t step, pcnt_watch_fn_t fn, void *arg);
 /* Index pulse (quadrature Z): on its edge the count is latched (pcnt_index_count) and reset to 0. */
 int     pcnt_index(int unit, int pin, bool rising);
 int32_t pcnt_index_count(int unit);
+
+#ifdef __cplusplus
+}
+#endif

@@ -3,6 +3,9 @@
  * Master: <= 64 bytes go through the register buffer (lowest latency),
  * longer transfers use GDMA. Clock from APB 80 MHz: 80/n exactly. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 /* Returns the achieved SCLK in Hz (exact divider of 80 MHz), 0 on error.
@@ -48,3 +51,7 @@ int      spi_slave_hd_dma_rx_done(int host);        /* bytes received once WR_EN
 int      spi_slave_hd_dma_tx(int host, const void *buf, size_t len);
 bool     spi_slave_hd_dma_tx_done(int host);        /* the master sent INT0: done reading */
 void     spi_dma_release(int host);                 /* free the host's GDMA channel (taken on first DMA use) */
+
+#ifdef __cplusplus
+}
+#endif

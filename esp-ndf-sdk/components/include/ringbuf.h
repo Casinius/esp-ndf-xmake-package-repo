@@ -6,6 +6,9 @@
  * buf must be 4-byte aligned, size a multiple of 4; the largest item that
  * always fits is size/2 - 8. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct {
@@ -25,3 +28,7 @@ void *rb_peek(ringbuf_t *rb, uint32_t *len);            /* oldest item in place,
 void  rb_release(ringbuf_t *rb);                        /* drop the peeked item */
 int   rb_get(ringbuf_t *rb, void *out, uint32_t max);   /* copy out; -1 empty, -2 item larger than max (left in place) */
 uint32_t rb_used(const ringbuf_t *rb);                  /* bytes in use (headers included) */
+
+#ifdef __cplusplus
+}
+#endif

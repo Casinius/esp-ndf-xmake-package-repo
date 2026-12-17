@@ -1,6 +1,9 @@
 /* LCD: SPI panel I/O (command/parameter bytes with a D/C pin, pixel data by
  * DMA) + ILI9341-family panel driver. RGB565, big-endian on the wire. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct { uint8_t cmd; uint8_t len; uint8_t delay_ms; uint8_t data[15]; } lcd_init_cmd_t;
@@ -25,3 +28,7 @@ static inline uint16_t lcd_rgb(uint8_t r, uint8_t g, uint8_t b)
     uint16_t c = (r & 0xF8) << 8 | (g & 0xFC) << 3 | b >> 3;
     return c >> 8 | c << 8;                            /* wire order: high byte first */
 }
+
+#ifdef __cplusplus
+}
+#endif

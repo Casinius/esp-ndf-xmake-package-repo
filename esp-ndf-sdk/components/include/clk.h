@@ -1,5 +1,8 @@
 /* Clock tree: CPU frequency, bus clocks, peripheral clock gates/resets. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 /* Peripheral ids: (register index << 8) | bit, see components/soc/<chip>/clk.c. */
@@ -27,3 +30,7 @@ uint32_t clk_apb_hz(void);
 enum { CLK_OUT_PLL = 1, CLK_OUT_RC_SLOW = 4, CLK_OUT_XTAL = 5, CLK_OUT_PLL_80M = 13, CLK_OUT_RC_FAST = 14 };
 int      clk_out(int ch, int src, int pin);
 #define  CLK_XTAL_HZ  40000000u
+
+#ifdef __cplusplus
+}
+#endif

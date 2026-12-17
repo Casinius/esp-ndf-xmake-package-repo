@@ -1,6 +1,9 @@
 /* HTTP/1.1 over lwIP raw TCP: a small server (routes, keep-alive, fixed connection pool) and a blocking client (http:// by IP address).
  * Everything runs from net_poll(): handlers are called from there and must not block. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 typedef struct { const char *method, *path; } http_req_t;                     /* valid for the duration of the handler call */
@@ -20,3 +23,7 @@ void http_dispatch(char *req, http_resp_t *rs, int *close_after);          /* re
 void http_resp_begin(uint8_t *out, unsigned max);                          /* client side: start parsing a response (headers, Content-Length / chunked) */
 int  http_resp_feed(const uint8_t *p, unsigned n);                         /* feed decoded bytes; < 0 error, 3 complete, 1 / 2 more expected */
 int  http_resp_end(int *status);                                           /* body bytes received (only the first max are stored), -1 on error */
+
+#ifdef __cplusplus
+}
+#endif

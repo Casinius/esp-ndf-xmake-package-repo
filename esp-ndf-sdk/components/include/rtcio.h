@@ -3,6 +3,9 @@
  * survives a software reset, e.g. to keep a motor driver disabled while the
  * CPU reboots. Flags are the gpio.h GPIO_* flags. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "gpio.h"
 
 /* Route the pad to RTC IO; -1 if not 0..21. The RTC output latch keeps its
@@ -15,3 +18,7 @@ bool rtcio_read(int pin);
 void rtcio_drive(int pin, int strength);      /* 0..3 */
 void rtcio_hold(int pin, bool on);            /* works in RTC and digital mode */
 bool rtcio_held(int pin);
+
+#ifdef __cplusplus
+}
+#endif

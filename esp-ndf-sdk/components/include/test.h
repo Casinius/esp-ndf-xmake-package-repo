@@ -1,5 +1,8 @@
 /* Tiny on-target test harness: CHECK records failures, METRIC prints numbers. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "console.h"
 #include "xtensa.h"
@@ -22,3 +25,7 @@ extern int test_fail;
  * (later tests of one application may use state the earlier ones left) */
 #define NDF_UNIT(ord, n) static const unit_t __pt_##n __attribute__((used, aligned(4), section(".ndf_reg.test.p" #ord "_" #n))) = \
     { #n, test_##n, __FILE__, __LINE__ }
+
+#ifdef __cplusplus
+}
+#endif

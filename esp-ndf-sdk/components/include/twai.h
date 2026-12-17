@@ -1,6 +1,9 @@
 /* TWAI (CAN 2.0A/B) controller, SJA1000-compatible. Needs an external
  * transceiver on a real bus; TWAI_SELFTEST loops back without one. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct {
@@ -30,3 +33,7 @@ enum { TWAI_ST_ACTIVE, TWAI_ST_PASSIVE, TWAI_ST_BUS_OFF, TWAI_ST_RECOVERING };
 uint32_t twai_alerts(void);
 int      twai_state(void);
 void     twai_on_alert(void (*fn)(uint32_t alerts, void *arg), void *arg);
+
+#ifdef __cplusplus
+}
+#endif

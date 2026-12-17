@@ -3,6 +3,9 @@
  * the CPU reset vector to the ROM first: the warm-boot jump lives at 0x50000000 too. ulp_run(period): the ULP timer
  * restarts the program every period_us (the program halts itself: DONE | SHUT_RESET_EN, as IDF's ulp_riscv_halt). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 int  ulp_load(const void *bin, size_t len);
@@ -10,3 +13,7 @@ int  ulp_run(uint32_t period_us);
 void ulp_stop(void);
 int  ulp_fsm_run(uint32_t entry_word, uint32_t period_us);   /* ULP-FSM: same ulp_load / ulp_stop; entry = word index */
 static inline volatile uint32_t *ulp_mem(uint32_t off) { return (volatile uint32_t *)(0x50000000u + off); }   /* shared words */
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,6 +1,9 @@
 /* FAT12/16/32 filesystem on a block device, long file names (VFAT).
  * One mounted volume. Paths: "/dir/name.ext" (case-insensitive). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "bdev.h"
 
@@ -37,3 +40,7 @@ int  fat_readdir(int dd, char *name, size_t name_max, uint32_t *size, bool *is_d
 int  fat_closedir(int dd);
 
 void fat_info(uint32_t *total_bytes, uint32_t *free_bytes, int *fat_bits);
+
+#ifdef __cplusplus
+}
+#endif

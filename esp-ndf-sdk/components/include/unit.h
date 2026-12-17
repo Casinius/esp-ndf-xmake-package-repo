@@ -2,6 +2,9 @@
  * unit_run(filter) runs the tests whose name contains filter (NULL = all), prints one line per test and
  * "=== unit: P/N passed ===" for host scripts (tools/run_app.py ... "=== unit"). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct { const char *name; void (*fn)(void); const char *file; int line; } unit_t;
@@ -16,3 +19,7 @@ void unit_fail(const char *file, int line, const char *msg);
     unit_fail(__FILE__, __LINE__, #a " == " #b); return; } } while (0)
 
 int unit_run(const char *filter);   /* failures */
+
+#ifdef __cplusplus
+}
+#endif

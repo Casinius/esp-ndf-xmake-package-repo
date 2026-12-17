@@ -3,6 +3,9 @@
  * signature r||s 64 bytes, hash 32 bytes (SHA-256). Scalar multiplication is constant-time (fixed window, masked
  * table lookup). All functions return 0 on success. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 int p256_keygen(uint8_t priv[32], uint8_t pub[64]);                       /* random private key (rng_fill) */
@@ -20,3 +23,7 @@ int  p256_scalar_add(uint8_t r[32], const uint8_t a[32], const uint8_t b[32]); /
 int  p256_point_mul(uint8_t out[64], const uint8_t k[32], const uint8_t in[64]);
 int  p256_point_add(uint8_t out[64], const uint8_t a[64], const uint8_t b[64]);
 void p256_point_neg(uint8_t out[64], const uint8_t in[64]);
+
+#ifdef __cplusplus
+}
+#endif

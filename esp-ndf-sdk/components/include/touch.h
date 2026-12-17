@@ -1,6 +1,9 @@
 /* Capacitive touch: pads 1..14 = GPIO1..14, hardware scan FSM, raw counts
  * (higher = more capacitance on S3). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 int      touch_init(uint16_t pad_mask);       /* bit n = pad n; starts scanning */
@@ -23,3 +26,7 @@ uint32_t touch_proximity_count(int i);
  * (the scanner stalls if denoise changes while it runs, as in IDF). */
 void     touch_denoise(int grade, int cap);
 uint32_t touch_denoise_data(void);                /* the reference count being subtracted */
+
+#ifdef __cplusplus
+}
+#endif

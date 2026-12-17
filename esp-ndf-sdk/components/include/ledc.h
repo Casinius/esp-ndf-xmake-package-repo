@@ -1,5 +1,8 @@
 /* LED PWM controller: 4 timers, 8 channels, up to 14-bit duty, APB 80 MHz. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 #define LEDC_TIMERS   4
@@ -24,3 +27,7 @@ void ledc_fade(int ch, uint32_t from, bool up, uint32_t steps, uint32_t cycles);
  * brightness b; 16 hardware segments chained from the fade-end interrupt. gamma_x100 = 220 for LEDs. */
 int  ledc_fade_gamma(int ch, uint32_t from, uint32_t to, uint32_t ms, uint32_t gamma_x100);
 bool ledc_fade_busy(int ch);
+
+#ifdef __cplusplus
+}
+#endif

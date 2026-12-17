@@ -3,6 +3,9 @@
  * On a brownout flash and RF are powered down at once, fn runs (if given), and the chip restarts: sys_reset_cause()
  * reads RESET_BROWNOUT. At boot (NDF_BROWNOUT): bod_reset_mode, the hardware resets the chip, no handler code. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 int  bod_start(int level, void (*fn)(void));
@@ -10,3 +13,7 @@ void bod_stop(void);
 void bod_reset_mode(int level);             /* hardware resets the chip on a brownout (no handler) */
 bool bod_low(void);                         /* supply below the threshold right now */
 void glitch_reset(bool on);                 /* reset the chip on a clock glitch (IDF bootloader default: on) */
+
+#ifdef __cplusplus
+}
+#endif

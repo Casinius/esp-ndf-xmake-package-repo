@@ -12,6 +12,9 @@
  * A core stuck with interrupts masked (irq_lock) skips the report and is
  * still reset. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 int  wdt_start(uint32_t timeout_ms, bool report);   /* 1 ms .. ~32 s at 80 MHz APB */
@@ -26,3 +29,7 @@ void     rtc_wdt_feed(void);
 void     rtc_wdt_stop(void);
 void     swd_enable(bool on);                    /* on: swd_feed() needed within the timeout */
 void     swd_feed(void);
+
+#ifdef __cplusplus
+}
+#endif

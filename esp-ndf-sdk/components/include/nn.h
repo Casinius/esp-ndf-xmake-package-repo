@@ -2,6 +2,9 @@
  * NHWC activations, conv filters [out_ch][fh][fw][in_ch], depthwise filters [fh][fw][ch], per-channel or per-tensor
  * requantisation (mult Q31, shift: >0 left, <0 right). PIE int8 dot products where the shapes allow. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct { int32_t w, h, c; } nn_dims_t;
@@ -27,3 +30,7 @@ void nn_mul_s8(const int8_t *a, const int8_t *b, int32_t a_off, int32_t b_off, i
                int32_t out_mult, int32_t out_shift, int32_t act_min, int32_t act_max, int n);
 void nn_relu6_s8(int8_t *x, int n);
 void nn_softmax_s8(const int8_t *in, int rows, int cols, int32_t mult, int32_t shift, int32_t diff_min, int8_t *out);
+
+#ifdef __cplusplus
+}
+#endif

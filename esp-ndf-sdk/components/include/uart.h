@@ -2,6 +2,9 @@
  * RX and TX ring buffers. No byte is lost while the application is busy as
  * long as the RX ring has room (overflow is counted, never silent). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef enum { UART_PARITY_NONE = 0, UART_PARITY_EVEN = 2, UART_PARITY_ODD = 3 } uart_parity_t;
@@ -45,3 +48,6 @@ bool uart_dma_write_done(int port);
 int  uart_dma_read_start(int port, void *buf, size_t max);
 int  uart_dma_read_done(int port);                   /* bytes received, -1 while the frame is still open */
 
+#ifdef __cplusplus
+}
+#endif

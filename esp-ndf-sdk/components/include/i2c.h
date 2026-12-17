@@ -2,6 +2,9 @@
  * optional (use external 2.2-4.7k for > 100 kHz on real buses).
  * Master transfers of any length (chunked through the 32-byte FIFO). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef enum { I2C_OK = 0, I2C_NACK = -1, I2C_TIMEOUT = -2, I2C_ARB_LOST = -3, I2C_ERR = -4 } i2c_err_t;
@@ -27,3 +30,7 @@ void     i2c_bus_recover(int port);
 int      i2c_slave_init(int port, int sda, int scl, uint16_t addr, bool pullups);
 int      i2c_slave_read(int port, uint8_t *buf, size_t n);
 int      i2c_slave_write(int port, const uint8_t *buf, size_t n);
+
+#ifdef __cplusplus
+}
+#endif

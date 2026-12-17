@@ -9,6 +9,9 @@
  * MCLK from the 160 MHz PLL via a fractional divider; the achieved sample
  * rate is reported exactly (milli-Hz). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 enum { I2S_STD = 0, I2S_TDM, I2S_PDM };
@@ -34,3 +37,7 @@ int      i2s_write(int port, const void *buf, size_t len, uint32_t timeout_us);
 int      i2s_read(int port, void *buf, size_t len, uint32_t timeout_us);
 uint32_t i2s_tx_underruns(int port);   /* blocks played without fresh data (silence) */
 uint32_t i2s_rx_overruns(int port);    /* blocks overwritten before being read */
+
+#ifdef __cplusplus
+}
+#endif

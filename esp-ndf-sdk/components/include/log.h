@@ -3,6 +3,9 @@
  * NDF_ASSERT(cond): on failure prints file:line and the condition, then halts
  * with interrupts masked (a debugger sees the exact state). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "sys.h"
 #include "console.h"
@@ -19,4 +22,8 @@ NORETURN void ndf_assert_fail(const char *file, int line, const char *cond);
 #define NDF_ASSERT(c) do { if (!(c)) ndf_assert_fail(__FILE__, __LINE__, #c); } while (0)
 #else
 #define NDF_ASSERT(c) do { (void)sizeof(c); } while (0)
+#endif
+
+#ifdef __cplusplus
+}
 #endif

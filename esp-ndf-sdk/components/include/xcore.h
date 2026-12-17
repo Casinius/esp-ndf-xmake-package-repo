@@ -15,6 +15,9 @@
  *    1 / 3 / 5: use level 5 when latency matters. Polling a word is faster
  *    (30-49 cycles) but needs the receiver to check; the interrupt does not. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "xtensa.h"
 
@@ -99,3 +102,7 @@ int  xc_call(int core, int (*fn)(void *), void *arg, int *ret);
 void xc_stall(int core);
 void xc_unstall(int core);
 #endif /* SOC_HAS_CROSS_CORE_INT */
+
+#ifdef __cplusplus
+}
+#endif

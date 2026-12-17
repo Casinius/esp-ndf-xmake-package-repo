@@ -3,6 +3,9 @@
  * each PDU to exchange memory by itself; the CPU only re-arms one scan event per
  * received packet (an interrupt) and copies the PDU out. See docs/PHY_STANDALONE.md. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 #ifndef BLE_NCONN
 #define BLE_NCONN 2            /* simultaneous links */
@@ -83,3 +86,7 @@ void ble_hw_raw_stop(void);
 uint32_t ble_hw_raw_txcount(void);
 uint16_t ble_hw_em_rd(uint32_t off);
 void ble_hw_em_wr(uint32_t off, uint16_t v);
+
+#ifdef __cplusplus
+}
+#endif

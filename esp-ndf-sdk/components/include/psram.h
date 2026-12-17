@@ -1,5 +1,8 @@
 /* Octal PSRAM (ESP32-S3R8 in-package 8 MB). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 int psram_probe(uint8_t mr[8]);          /* pins + mode registers MR0..MR7 */
 int psram_cmd(uint16_t cmd, uint32_t addr, int dummy, const uint8_t *out, int nout, uint8_t *in, int nin);
@@ -12,3 +15,7 @@ uint32_t psram_init(int clk_div);        /* SRAM clock = 160 MHz / clk_div; retu
 uint32_t psram_size(void);
 void psram_writeback(void *p, size_t n); /* cache -> PSRAM */
 void psram_invalidate(void *p, size_t n);
+
+#ifdef __cplusplus
+}
+#endif

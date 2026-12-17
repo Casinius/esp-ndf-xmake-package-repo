@@ -6,6 +6,9 @@
  * usb_dev_stop disarms it: if the app stops polling (hang, halted panic), the chip resets with the PHY back on
  * USB-JTAG. Apps that use the RTC watchdog themselves set NDF_USB_GUARD_MS 0. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 /* Function of the device, chosen before usb_dev_start: CDC-ACM (default), mass storage (usb_msc_*), HID (usb_hid_*). */
@@ -39,3 +42,7 @@ void   usb_msc_stats(usb_msc_stats_t *s);
 /* HID, vendor usage page, 64-byte input / output reports over interrupt endpoints (1 ms). */
 bool   usb_hid_send(const uint8_t report[64]);   /* false: previous report still queued */
 bool   usb_hid_recv(uint8_t report[64]);         /* true when an output report arrived */
+
+#ifdef __cplusplus
+}
+#endif

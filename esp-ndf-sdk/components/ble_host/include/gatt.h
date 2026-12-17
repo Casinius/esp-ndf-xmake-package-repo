@@ -1,6 +1,9 @@
 /* GATT server over the S3's own BLE link layer (ble_hw.h): attribute table, ATT requests, notifications. ATT MTU 23 until the client exchanges it (up to
  * NDF_GATT_MTU); larger PDUs are fragmented / reassembled in L2CAP. UUIDs are 16-bit. att.c is pure (no radio): att_handle() is what the host fuzzer and tests drive. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 #ifndef BLE_NCONN
 #define BLE_NCONN 2                                       /* simultaneous links (as ble_hw.h) */
@@ -62,3 +65,7 @@ int gattc_write(uint16_t handle, const uint8_t *v, unsigned n, int with_response
 int gattc_subscribe(const gattc_chr_t *c, int indicate, void (*cb)(uint16_t handle, const uint8_t *v, unsigned n));   /* writes the CCCD; cb runs inside gatt_poll */
 void gattc_rx(const uint8_t *pdu, unsigned n);                                          /* gap.c: a client-bound ATT PDU arrived */
 int  gatt_send_att(const uint8_t *att, unsigned n);                                     /* gap.c: one ATT PDU on the link */
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,6 +1,9 @@
 /* Wi-Fi station on the S3's own MAC (wifi_mac.h): scan, join an open network, Ethernet frames in and out. One consumer: wifi_poll() must be
  * called from the main loop while the link is in use. ie.c / frame.c are pure (no radio): the host tests and the fuzzer drive them. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 typedef struct { uint8_t bssid[6], chan; int8_t rssi; char ssid[33]; uint8_t sec; /* 0 open, 1 other privacy (WEP, WPA), 2 WPA2 / WPA3 (RSN element) */ uint16_t beacon_tu;
@@ -47,3 +50,7 @@ void wifi_sta_stats(uint32_t *gtk_updates, uint32_t *grp_rx);             /* gro
 void wifi_poll(void);                                                      /* rx dispatch, beacon timeout, deauth */
 int  wifi_send_eth(const uint8_t dst[6], uint16_t ethertype, const uint8_t *p, unsigned n);   /* 0 sent */
 extern void (*wifi_eth_rx)(const uint8_t *frame, unsigned n);              /* 14-byte Ethernet header + payload */
+
+#ifdef __cplusplus
+}
+#endif

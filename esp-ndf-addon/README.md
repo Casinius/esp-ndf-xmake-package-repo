@@ -22,7 +22,7 @@ toolchain.  `$NDF_SDK_DIR` is only an override.
 
 This is phase **P2 (packaging)**: two xmake packages
 ([`xmake-repo/`](xmake-repo/README.md)) replace the `$NDF_SDK_DIR` requirement,
-one template (`ndf.blink`), the acceptance project (`tests/projects/sysinfo`)
+two templates (`ndf.blink` in C, `ndf.cpp` in C++), the acceptance project (`tests/projects/sysinfo`)
 and the 40 ported applications of batches 1 to 4 (see
 [Ported examples](#ported-examples)), plus the suite that rebuilds and
 compares all of them (`tests/run.sh`, see [Test suite](#test-suite)) — now
@@ -43,6 +43,7 @@ src/includes/config/xmake.lua      the options (`@addon/esp-ndf/config`)
 src/includes/ndf/xmake.lua         compatibility alias of includes/config
 src/modules/private/               board table, toolchain/esptool lookup, the rule driver
 src/templates/c/ndf/blink/         xmake create -t ndf.blink
+src/templates/c/ndf/cpp/           xmake create -t ndf.cpp
 tests/projects/<name>/             a ported application (self-contained: sources + xmake.lua)
 tests/projects.tsv                 the manifest: <name> <TAB> <path in the SDK>, sorted
 tests/run.sh                       the suite: oracle, external build, cmp of the images
@@ -216,6 +217,73 @@ xmake install -y
 `serial-tools` addon (or the pyserial miniterm fallback).  There is no
 `xmake flash` plugin: plugin names are global.
 
+## C++
+
+The SDK is C, but an application can be written in C++ without any glue:
+every public header (`components/include/*.h` and `components/*/include/*.h`)
+wraps its declarations in `extern "C"` itself, right after `#pragma once`, so
+
+```cpp
+#include <ndf.h>
+#include <console.h>
+#include <sys.h>
+```
+
+is enough — no `extern "C" { #include ... }` around them, and the same headers
+still compile as C.
+
+The entry point is `NDF_MAIN` (`ndf.h`):
+
+```cpp
+#include <ndf.h>
+#include <console.h>
+#include <sys.h>
+
+NDF_MAIN
+{
+    printf("hello from C++\n");
+    for (;;) delay_ms(1000);
+}
+```
+
+C++ mangles `main()`, while the startup code (`components/soc/esp32s3/sys.c`)
+calls the plain C symbol: `NDF_MAIN` expands to `extern "C" int main(void)`
+in C++ and to `int main(void)` in C.
+
+**Detection.** The rule turns the C++ path on by itself when the target's
+sources contain a `.cpp`, `.cc` or `.cxx` file: it adds
+`components/lib/cxx/cxx.cpp` to the build and compiles the C++ files with
+`-std=gnu++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics
+-fno-use-cxa-atexit` (the in-tree list, minus `-fno-builtin` for C++).
+A rule parameter overrides the detection: `cpp = false` turns the path off
+again, `cpp = true` forces it for a target whose files are named `.c`:
+
+```lua
+target("myapp")
+    add_rules("@addon/esp-ndf/app")     -- src/main.cpp: the C++ path is detected
+    add_files("src/*.cpp")
+```
+
+**The runtime is not libstdc++.** `components/lib/cxx/cxx.cpp` provides
+`operator new`/`operator delete` on top of `malloc`/`free`, the pure-virtual
+trap, `__cxa_atexit` (statics live for ever: there is no `exit`) and
+`__dso_handle`. What that means for the application:
+
+- no `std::string`, `std::vector`, `std::function`, iostreams or any other part
+  of the standard library that needs libstdc++ — they do not link;
+- no exceptions and no RTTI (`-fno-exceptions -fno-rtti`): `throw`, `try`,
+  `catch`, `typeid` and `dynamic_cast` do not compile;
+- function-local statics are not thread-safe (`-fno-threadsafe-statics`): the
+  initialisation runs on first use without a guard, so let only one core (or
+  the boot path) reach it;
+- the header-only parts of the standard library work as usual — `std::array`,
+  `std::sort`, `std::min`, ... — because they are templates with no library
+  behind them.
+
+`xmake create -t ndf.cpp -l c myapp` is a small working example: `std::array`
+and `std::sort` with a lambda, `new`/`delete` with a heap check, `printf` and
+`NDF_MAIN`.
+
 ## Dev tree (the local repository)
 
 The packages of [`xmake-repo/`](xmake-repo/README.md) are published to
@@ -357,7 +425,7 @@ done
 | `rtc_hold` | `examples/system/rtc_hold` | none (the defaults) | 0 / 0 / 0 / 0 / 0 |
 | `ble_gatts` | `examples/bluetooth/ble_gatts` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
 | `rf_pkt` | `examples/rf/rf_pkt` | `xip = "all", stack0 = 7168, stack1 = 1024, rf_banks = 6, extra_includes = {"components/drivers/rf"}` (plus the copied `app.cfg` and `ndf_config.h`) | 0 / 0 / 0 / 0 / 0 |
-| `cpp_test` | `components/lib/test_apps/cpp_test` | `cpp = true` (no `unit_main`: the application defines its own `main()`) | 0 / 0 / 0 / 0 / 0 |
+| `cpp_test` | `components/lib/test_apps/cpp_test` | none (no `unit_main`: the application defines its own `main()`; the `.cpp` source enables the C++ path) | 0 / 0 / 0 / 0 / 0 |
 | `ble_adv` | `examples/bluetooth/ble_adv` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
 | `ble_central` | `examples/bluetooth/ble_central` | `components = {"ble_host"}, xip = "all", stack1 = 4096, extra_includes = {"components/drivers/rf", "examples/bluetooth/ble_gattc"}` | 0 / 0 / 0 / 0 / 0 |
 | `ble_conn` | `examples/bluetooth/ble_conn` | `extra_includes = {"components/drivers/rf"}` | 0 / 0 / 0 / 0 / 0 |
@@ -412,10 +480,11 @@ like the rest: the devkit and box3 boards share every image parameter (boot
 addresses, XIP layout, partition table); only the default serial port differs,
 and nothing here flashes.
 
-`cpp = true` makes the rule compile `components/lib/cxx/cxx.cpp` and pass the
-engine's C++ flags (`-std=gnu++17 -fno-exceptions -fno-rtti
+`cpp` (and the detection above) makes the rule compile `components/lib/cxx/cxx.cpp`
+and pass the engine's C++ flags (`-std=gnu++17 -fno-exceptions -fno-rtti
 -fno-threadsafe-statics -fno-use-cxa-atexit`) — the same lists the in-tree
-build uses.
+build uses.  `cpp_test` leaves the parameter out on purpose: its `.cpp` source
+must switch the C++ path on.
 
 ## Test suite
 

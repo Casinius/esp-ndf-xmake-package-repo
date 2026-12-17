@@ -1,6 +1,9 @@
 /* General-purpose timers: 4 x 54-bit up/down counters (TIMG0/1 x T0/T1),
  * APB (80 MHz) or XTAL (40 MHz) source, 2..65536 prescaler, alarm + IRQ. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "irq.h"
 
@@ -19,3 +22,7 @@ uint32_t gpt_get32(int id);    /* low 32 bits, one read less. For CPU-local timi
  * fn runs in the timer ISR at `level` on the calling core (NULL: no IRQ). */
 int      gpt_alarm(int id, uint64_t alarm, bool periodic, irq_fn_t fn, void *arg, int level);
 void     gpt_alarm_off(int id);
+
+#ifdef __cplusplus
+}
+#endif

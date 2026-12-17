@@ -2,6 +2,9 @@
  * JEDEC ID + SFDP; MXIC octal (OPI STR) when eFuse FLASH_TYPE says 8 lines. Every wait has a timeout. Erase granularity 4 KB (larger erase types used by flash_erase).
  * With suspend (NDF_FLASH_SUSPEND), code and data in flash keep running on both cores during erase/program. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 #define FLASH_SECTOR 4096
@@ -36,3 +39,7 @@ void     flash_clock_80(void);                         /* drop 120 MHz (psram_in
 bool     flash_cached(void);                           /* reads go through the data cache (fast path) */
 bool     flash_cache_map(void);                        /* map the whole flash through the MMU (used by cache.c) */
 /* With code from flash (NDF_XIP), erase/write pause flash code: call them from core 0 (core 1 is stalled meanwhile). */
+
+#ifdef __cplusplus
+}
+#endif

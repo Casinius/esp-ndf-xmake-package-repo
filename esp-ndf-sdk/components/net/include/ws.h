@@ -2,6 +2,9 @@
  * ws:// by IP address). Messages up to NDF_WS_MSG_MAX bytes (fragmented ones are joined), ping answered, close echoed. Runs from net_poll().
  * The frame codec (ws_frame_*) is pure: the host tests and the fuzzer drive it. Not done: wss://, permessage-deflate, UTF-8 checks on text. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 #ifndef NDF_WS_MSG_MAX
@@ -27,3 +30,7 @@ int      ws_frame_parse(const uint8_t *p, unsigned n, ws_hdr_t *h);
 unsigned ws_frame_head(uint8_t *o, int fin, int op, uint64_t len, const uint8_t *mask);   /* writes the header (2..14 bytes); mask NULL = unmasked */
 void     ws_mask(uint8_t *p, unsigned n, const uint8_t mask[4], unsigned offset);
 void     ws_accept_key(const char *key, char out[29]);              /* base64(SHA-1(key | 258EAFA5-E914-47DA-95CA-C5AB0DC85B11)) */
+
+#ifdef __cplusplus
+}
+#endif

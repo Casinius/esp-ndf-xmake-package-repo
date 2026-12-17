@@ -1155,12 +1155,13 @@ function engine_configure(target, opt)
     for _, c in ipairs(list_of(opt.components)) do table.insert(cfg.components, c) end
     for _, inc in ipairs(list_of(opt.extra_includes)) do table.insert(cfg.extra_includes, inc) end
     if opt.unit_main then cfg.unit_main = true end
-    if opt.cpp then cfg.cpp = true end
+    if opt.cpp ~= nil then cfg.cpp = truthy(opt.cpp) end
     if opt.boot_trace ~= nil then cfg.boot_trace = truthy(opt.boot_trace) end
     if opt.parts ~= nil then cfg.parts = tostring(opt.parts) end
 
-    -- the application's own C++ sources need components/lib/cxx/cxx.cpp
-    if not cfg.cpp then
+    -- cpp = true forces the C++ path, cpp = false turns it off; only when the
+    -- parameter is absent do the application's own sources decide
+    if opt.cpp == nil then
         for _, src in ipairs(target:sourcefiles()) do
             local ext = path.extension(src)
             if ext == ".cpp" or ext == ".cc" or ext == ".cxx" then

@@ -2,6 +2,9 @@
  * under a prefix ("/fat"); vfs_open("/fat/a.txt") goes to its open("/a.txt").
  * fd 0..2 are the console (read 0, write 1/2). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct {
@@ -37,3 +40,7 @@ int vfs_stat(const char *path, uint32_t *size, bool *is_dir);
 int vfs_opendir(const char *path);
 int vfs_readdir(int dd, char *name, size_t name_max, uint32_t *size, bool *is_dir);
 int vfs_closedir(int dd);
+
+#ifdef __cplusplus
+}
+#endif

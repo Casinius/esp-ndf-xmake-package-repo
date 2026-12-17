@@ -1,5 +1,8 @@
 /* RTC_CNTL interrupt (one CPU source for brownout, touch, ULP, RTC WDT, ...): handlers by status bit. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "irq.h"
 
@@ -7,3 +10,7 @@
 int  rtc_irq_on(uint32_t mask, irq_fn_t fn, void *arg);
 void rtc_irq_off(uint32_t mask);
 void rtc_irq_clear(uint32_t mask);
+
+#ifdef __cplusplus
+}
+#endif

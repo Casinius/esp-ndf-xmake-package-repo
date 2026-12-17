@@ -1,6 +1,9 @@
 /* Event dispatch without an RTOS: post from anywhere (ISR, either core), handlers run in the loop that calls
  * event_dispatch(). Fixed queue (NDF_EVENT_QUEUE, power of 2), drops are counted, never silent. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 #ifndef NDF_EVENT_QUEUE
@@ -14,3 +17,7 @@ void     event_off(event_fn_t fn);
 int      event_post(uint16_t id, uint32_t data);           /* 0, or -1 queue full (counted) */
 int      event_dispatch(void);                              /* runs the handlers for all queued events */
 uint32_t event_dropped(void);
+
+#ifdef __cplusplus
+}
+#endif

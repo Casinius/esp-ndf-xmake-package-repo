@@ -1,5 +1,8 @@
 /* System: clocks, delays, second core, faults. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 uint32_t sys_cpu_hz(void);
@@ -26,3 +29,7 @@ NORETURN void ndf_panic(const char *why, uint32_t pc, const uint32_t *frame, uin
  * interrupts masked is a hardware reset instead: no code runs, every pad returns to its reset state (input, no drive). */
 void ndf_on_panic(void);
 void ndf_panic_report(const char *why, uint32_t pc, const uint32_t *frame, uint32_t sp);   /* print only, interrupts left masked */
+
+#ifdef __cplusplus
+}
+#endif

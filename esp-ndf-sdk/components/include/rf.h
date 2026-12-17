@@ -4,6 +4,9 @@
  * docs/PHY_STANDALONE.md, docs/RF_API.md. Lower-level calls (components/drivers/rf/ headers) stay available
  * for bench work but bypass these checks. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 typedef enum {
@@ -197,3 +200,7 @@ int32_t rf_corr_trigger(const uint32_t *iq, uint32_t n, const int8_t *refI, cons
 static inline int rf_sample_i(uint32_t w) { return (int32_t)(w << 22) >> 22; }
 static inline int rf_sample_q(uint32_t w) { return -((int32_t)(w << 12) >> 22); }
 static inline uint32_t rf_sample_word(int i, int q) { return ((uint32_t)i & 0x3FF) | ((uint32_t)q & 0x3FF) << 10; }
+
+#ifdef __cplusplus
+}
+#endif

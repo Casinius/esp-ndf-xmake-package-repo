@@ -1,6 +1,9 @@
 /* WPA2-PSK primitives (IEEE 802.11i): PMK, PTK, EAPOL-Key MIC, AES key unwrap, CCMP. wpa_sha1.c and eapol.c are pure software (host tests);
  * wpa_ccmp.c uses the AES engine through aes_block(). Secrets are wiped with explicit_bzero. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 void wpa_hmac_sha1(const uint8_t *key, unsigned klen, const uint8_t *data, unsigned n, uint8_t out[20]);
@@ -35,3 +38,7 @@ typedef struct { uint16_t info, key_len, data_len; uint64_t replay; const uint8_
 int  eapol_key_parse(const uint8_t *f, unsigned n, eapol_key_t *k);                              /* 0 ok, -1 malformed (lengths past the frame, wrong type) */
 int  eapol_key_check(const uint8_t kck[16], const uint8_t *frame, unsigned n);                  /* HMAC-SHA1-128 MIC over the frame with the MIC field zeroed, constant time; 0 ok */
 int  eapol_key_check_cmac(const uint8_t kck[16], const uint8_t *frame, unsigned n);             /* AES-128-CMAC MIC (descriptor version 3 / AKM-defined 0) */
+
+#ifdef __cplusplus
+}
+#endif

@@ -2,6 +2,9 @@
  * octet first; the functions turn them around internally (the specification writes them most significant first). Pure code apart from AES (aes_block): the host test
  * tools/fuzz/test_smp.c checks every function against the specification's sample data. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 void smp_cmac(const uint8_t key[16], const uint8_t *msg, unsigned n, uint8_t out[16]);                     /* AES-CMAC, RFC 4493, byte strings as given (most significant first) */
@@ -29,3 +32,7 @@ unsigned smp_bonds(smp_bond_t *out, unsigned max);                              
 void smp_bonds_clear(void);
 int  smp_is_encrypted(void);
 void smp_local_irk(uint8_t irk[16]);                                                                      /* our identity resolving key (created on first use) */
+
+#ifdef __cplusplus
+}
+#endif

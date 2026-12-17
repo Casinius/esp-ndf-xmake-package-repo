@@ -4,6 +4,9 @@
  * Callbacks run in the timer ISR (level NDF_SWTIMER_LEVEL) on the core that
  * started the first timer. Timer structs are owned by the caller (no heap). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct swtimer {
@@ -21,3 +24,7 @@ void swt_start(swtimer_t *t, uint32_t us, bool periodic, void (*fn)(void *), voi
 void swt_start_ticks(swtimer_t *t, uint64_t first_at, uint32_t period, void (*fn)(void *), void *arg);
 void swt_stop(swtimer_t *t);
 static inline bool swt_active(const swtimer_t *t) { return t->active; }
+
+#ifdef __cplusplus
+}
+#endif

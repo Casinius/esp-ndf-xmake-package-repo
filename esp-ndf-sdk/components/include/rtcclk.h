@@ -2,6 +2,9 @@
  * the default), 32 kHz crystal or external oscillator (XTAL_32K_P/N = GPIO15/16), or 8 MHz RC / 256. Calibration
  * counts 40 MHz XTAL cycles over N slow cycles (timer group 0). It clocks the RTC timer, RTC watchdog, sleep timers. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 enum { SLOW_RC = 0, SLOW_XTAL32K = 1, SLOW_RC8M_D256 = 2 };
@@ -12,3 +15,7 @@ uint32_t rtc_slow_hz(void);                 /* the current slow clock, calibrate
 int      xtal32k_start(bool external_osc);  /* crystal on GPIO15/16, or an oscillator into GPIO15; -1 if no clock */
 void     xtal32k_wdt(bool on);              /* the 32 kHz clock stops: switch to the RC backup by itself */
 void     rtc_fast_clk_rc(bool rc);          /* RTC fast clock: true 8 MHz RC, false XTAL / 2 (default) */
+
+#ifdef __cplusplus
+}
+#endif

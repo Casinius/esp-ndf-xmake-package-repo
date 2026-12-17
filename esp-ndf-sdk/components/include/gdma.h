@@ -4,6 +4,9 @@
  * and length: the DMA moves whole cache lines; gdma_memcpy* keep the data
  * cache coherent, a peripheral user calls psram_writeback/invalidate). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct gdma_desc {
@@ -58,3 +61,7 @@ int  gdma_memcpy(int ch, void *dst, const void *src, size_t len);
  * core when the last byte is in dst (NULL: poll gdma_busy()). */
 int  gdma_memcpy_async(int ch, void *dst, const void *src, size_t len, void (*done)(void *), void *arg, int level);
 bool gdma_busy(int ch);
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,4 +1,7 @@
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 /* Half-duplex 802.11 MAC on the S3 baseband without the vendor stack (docs/WIFI_MAC.md). The radio listens; a transmit switches to TX
@@ -29,3 +32,7 @@ void wifi_mac_clear_keys(void);
 /* Receive block-ack session i (0..7): the MAC acknowledges the peer's A-MPDUs and block-ack requests for that peer and TID itself. */
 void wifi_mac_ba_add(unsigned i, const uint8_t ta[6], unsigned tid, unsigned ssn, unsigned win);
 void wifi_mac_ba_del(unsigned i);
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,6 +1,9 @@
 /* WPA3-SAE (IEEE 802.11-2020 12.4), group 19 (P-256), hunting-and-pecking PWE as IDF's supplicant does by default (sae.c in its
  * wpa_supplicant). Pure apart from p256 / sha / rng: the host tests and the fuzzer drive it. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 typedef struct {
@@ -17,3 +20,7 @@ int      sae_process_commit(sae_t *s, const uint8_t *b, unsigned n);    /* peer'
 unsigned sae_write_confirm(sae_t *s, uint8_t *o);                       /* send-confirm | confirm */
 int      sae_check_confirm(const sae_t *s, const uint8_t *b, unsigned n);   /* peer's confirm body; 0 = the peer knows the password */
 void     sae_wipe(sae_t *s);
+
+#ifdef __cplusplus
+}
+#endif

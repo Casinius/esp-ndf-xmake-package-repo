@@ -1,5 +1,8 @@
 /* Flash cache and MMU: code and read-only data executed/read from flash (XIP, build option XIP in app.cfg). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 /* Map flash and turn the instruction cache on (called before main when NDF_XIP != 0). 0 on success. */
@@ -17,3 +20,7 @@ void     cache_flash_op_end(uint32_t state, uint32_t flash_addr, size_t len);
 
 /* true if a is in this image's code (RAM or flash): used by backtraces */
 bool cache_is_code_addr(uint32_t a);
+
+#ifdef __cplusplus
+}
+#endif

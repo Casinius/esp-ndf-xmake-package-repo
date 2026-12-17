@@ -1,6 +1,9 @@
 /* Partition table (ESP-IDF binary format) at flash 0x80000: esp-ndf images
  * live in 0x0-0x7FFFF. Build with tools/mkpart.py, flash with xmake partition. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef struct {
@@ -23,3 +26,7 @@ const partition_t *partition_find(uint8_t type, uint8_t subtype, const char *lab
 int partition_read(const partition_t *p, uint32_t off, void *buf, size_t len);
 int partition_write(const partition_t *p, uint32_t off, const void *buf, size_t len);
 int partition_erase(const partition_t *p, uint32_t off, size_t len);   /* 4 KB aligned */
+
+#ifdef __cplusplus
+}
+#endif

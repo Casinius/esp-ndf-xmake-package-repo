@@ -3,6 +3,9 @@
  * Flat namespace: names are full paths ("/dir/a.txt", < 32 chars).
  * One mounted volume; flags/whence/errors are the fat.h values. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "fat.h"
 #include "partition.h"
@@ -25,3 +28,7 @@ int  spiffs_readdir(int dd, char *name, size_t name_max, uint32_t *size, bool *i
 int  spiffs_closedir(int dd);
 
 void spiffs_info(uint32_t *total_bytes, uint32_t *used_bytes);
+
+#ifdef __cplusplus
+}
+#endif

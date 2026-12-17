@@ -3,6 +3,9 @@
  * SHA-256, no PSK / resumption / 0-RTT / client certificates / HelloRetryRequest. Records are limited to 4096 bytes of plaintext (max_fragment_length).
  * A handshake message must fit one record. One connection per tls_t; a tls_t is about 10 KB. See docs/superpowers/plans/2026-10-29-tls.md. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 #include "x509.h"
 #include "sha.h"
@@ -60,3 +63,7 @@ void tls_expand_label(const uint8_t secret[32], const char *label, const uint8_t
 void tls_derive_secret(const uint8_t secret[32], const char *label, const uint8_t hash[32], uint8_t out[32]);
 void tls12_prf(const uint8_t *secret, unsigned sl, const char *label, const uint8_t *seed, unsigned seedl, uint8_t *out, unsigned n);   /* RFC 5246 P_SHA256 */
 int  tls_version(const tls_t *t);                                             /* 0x0304 or 0x0303 once negotiated */
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,5 +1,8 @@
 /* esp-ndf: common types and register access. Everything includes this. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -26,3 +29,15 @@
 #define RTC_NOINIT_ATTR __attribute__((section(".rtc.noinit")))
 #define NORETURN __attribute__((noreturn))
 #define ALWAYS_INLINE static inline __attribute__((always_inline))
+
+/* The application entry point.  C++ mangles main(), but the startup code (components/soc/esp32s3/sys.c) calls the
+ * plain C symbol: a C++ application defines its entry point as `NDF_MAIN { ... }`, which is the C main there. */
+#ifdef __cplusplus
+#define NDF_MAIN extern "C" int main(void)
+#else
+#define NDF_MAIN int main(void)
+#endif
+
+#ifdef __cplusplus
+}
+#endif

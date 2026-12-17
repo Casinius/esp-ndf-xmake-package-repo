@@ -2,6 +2,9 @@
  * trains of {level, duration} items. Any length: TX refills and RX drains
  * the 48-word channel RAM half by half from the interrupt. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "spin.h"
 
@@ -42,3 +45,7 @@ int      rmt_rx_dma_start(int ch, rmt_item_t *buf, size_t max);
 int      rmt_rx_dma_wait(int ch, uint32_t timeout_us);
 /* WS2812B encoder: 8 items per byte (GRB order, MSB first) at resolution res_hz (10 MHz suits). */
 size_t   rmt_ws2812_encode(const uint8_t *grb, size_t nbytes, rmt_item_t *out, uint32_t res_hz);
+
+#ifdef __cplusplus
+}
+#endif

@@ -7,6 +7,9 @@
  *
  * Chip capabilities (what the silicon has) are separate: components/soc/<chip>/soc_caps.h. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /* ---- clock ------------------------------------------------------------------ */
 #ifndef NDF_CPU_MHZ
@@ -217,4 +220,8 @@
 /* ---- set by the build from apps.json / app.cfg (defaults shown) ------------ */
 #ifndef NDF_PART_TABLE_ADDR
 #define NDF_PART_TABLE_ADDR     0x80000 /* partition table; the app image must end below it */
+#endif
+
+#ifdef __cplusplus
+}
 #endif

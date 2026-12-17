@@ -1,6 +1,9 @@
 /* Debug console on USB-Serial-JTAG. Polled, never blocks forever:
  * if no host drains the FIFO, output is dropped after a short timeout. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include <stdarg.h>
 
@@ -17,3 +20,7 @@ int  vsnprintf(char *buf, size_t n, const char *fmt, va_list ap);
 int  sprintf(char *buf, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 int  puts(const char *s);
 int  putchar(int c);
+
+#ifdef __cplusplus
+}
+#endif

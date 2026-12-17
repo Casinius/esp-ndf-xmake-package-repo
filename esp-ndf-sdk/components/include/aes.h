@@ -1,5 +1,8 @@
 /* AES accelerator (128/256-bit keys), block mode, plus XTS on top of it. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 void aes_init(void);
@@ -22,3 +25,7 @@ int aes_crypt(int mode, const uint8_t *key, int key_len, bool encrypt, uint8_t i
  * path). Encrypt writes tag; decrypt checks it (constant time) and returns -1, output zeroed, on mismatch. in may be out. */
 int aes_gcm(const uint8_t *key, int key_len, bool encrypt, const uint8_t *iv, size_t iv_len, const void *aad, size_t aad_len,
             const void *in, void *out, size_t len, uint8_t tag[16]);
+
+#ifdef __cplusplus
+}
+#endif

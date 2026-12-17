@@ -3,6 +3,9 @@
  * merged on free. Safe from both cores and from ISRs (short critical section).
  * Standard names, so ported code links unchanged. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 void  *malloc(size_t n);
@@ -27,3 +30,6 @@ int    heap_add_psram(void *start, size_t size);    /* after psram_init: PSRAM_V
 extern void (*heap_on_corrupt)(const char *why);
 bool heap_check(void);
 
+#ifdef __cplusplus
+}
+#endif

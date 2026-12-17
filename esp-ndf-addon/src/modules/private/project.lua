@@ -34,6 +34,26 @@ local function unset(v)
     return v == nil or v == "" or v == "auto"
 end
 
+local function truthy(v)
+    if v == true then return true end
+    if v == nil or v == false then return false end
+    v = ws(tostring(v):lower())
+    return v == "y" or v == "1" or v == "yes" or v == "true" or v == "on"
+end
+
+-- The C++ path (components/lib/cxx/cxx.cpp and the engine's C++ flags):
+-- `cpp = true` forces it, `cpp = false` turns it off, and without the parameter
+-- it follows the target's own sources — .cpp, .cc or .cxx enable it, exactly
+-- what the in-tree engine does for an apps.json entry with "cpp": true.
+local function cpp_of(target, given)
+    if given ~= nil then return truthy(given) end
+    for _, src in ipairs(target:sourcefiles()) do
+        local ext = path.extension(src)
+        if ext == ".cpp" or ext == ".cc" or ext == ".cxx" then return true end
+    end
+    return false
+end
+
 -- the esp-ndf package of this project, nil until the project requires it
 local function required()
     return project.required_package("esp-ndf")
@@ -133,7 +153,7 @@ function configure(target)
         defs       = p.defs,
         extra_includes = p.extra_includes,
         unit_main  = p.unit_main,
-        cpp        = p.cpp,
+        cpp        = cpp_of(target, p.cpp),
         flash_mode = p.flash_mode or boardinfo.flash_mode,
         flash_freq = p.flash_freq or boardinfo.flash_freq,
         xip_addr   = p.xip_addr,

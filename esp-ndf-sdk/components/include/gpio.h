@@ -1,6 +1,9 @@
 /* GPIO: pad config, fast inline I/O, GPIO-matrix routing, pin interrupts,
  * dedicated (single-cycle, CPU-instruction) GPIO. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "irq.h"
 
@@ -69,3 +72,7 @@ static inline uint32_t dgpio_read(void)
     __asm__ volatile("ee.get_gpio_in %0" : "=r"(v));
     return v;
 }
+
+#ifdef __cplusplus
+}
+#endif

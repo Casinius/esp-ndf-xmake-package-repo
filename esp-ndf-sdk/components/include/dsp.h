@@ -4,6 +4,9 @@
  * On a SoC without the vector unit (SOC_CPU_HAS_PIE == 0) the same API is
  * served by portable C (components/lib/dsp.c). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 #define DSP_ALIGN __attribute__((aligned(16)))
@@ -63,3 +66,7 @@ typedef struct { int n, m; float x[DSP_KF_MAX], P[DSP_KF_MAX * DSP_KF_MAX], F[DS
                  Q[DSP_KF_MAX * DSP_KF_MAX], R[DSP_KF_MAX * DSP_KF_MAX]; } dsp_kf_t;
 void dsp_kf_predict(dsp_kf_t *k);
 int  dsp_kf_update(dsp_kf_t *k, const float *z);          /* z: m measurements; -1 if S is singular */
+
+#ifdef __cplusplus
+}
+#endif

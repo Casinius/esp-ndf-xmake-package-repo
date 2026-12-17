@@ -1,5 +1,8 @@
 /* lwIP configuration for esp-ndf: NO_SYS, raw API only, IPv4. Sizes come from NDF_NET_* (ndf_config.h) with these defaults. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 #include "rng.h"
 
@@ -87,3 +90,7 @@
 #define ESP_LWIP_IGMP_TIMERS_ONDEMAND      0
 #define ESP_LWIP_DNS_TIMERS_ONDEMAND       0
 #define ESP_LWIP_MLD6_TIMERS_ONDEMAND      0
+
+#ifdef __cplusplus
+}
+#endif

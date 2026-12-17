@@ -3,6 +3,9 @@
  * Compare/period updates are shadowed and take effect at counter zero, so a
  * write never produces a runt pulse. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "irq.h"
 
@@ -52,3 +55,7 @@ int      mcpwm_fault_action(int u, int op, int f, bool one_shot, int level);
 bool     mcpwm_fault_active(int u, int f);
 /* Capture only every n-th selected edge: n = 1 or even up to 510 (hardware: odd n rounds up). Returns n used. */
 uint32_t mcpwm_capture_prescale(int u, int ch, uint32_t n);
+
+#ifdef __cplusplus
+}
+#endif

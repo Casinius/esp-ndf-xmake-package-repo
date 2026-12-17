@@ -1,5 +1,8 @@
 /* CPU profiling and debug: performance counters, data watchpoints, hardware stack guard. All per calling core. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 /* ---- performance counters: 2 per core (Xtensa perfmon, ERI registers), 32-bit ---------------------------------
@@ -44,3 +47,7 @@ int  stack_guard(uint32_t lo, uint32_t hi, stack_guard_fn_t fn);
 void stack_guard_off(void);
 bool stack_guard_bounds(uint32_t lo, uint32_t hi);   /* move the window (task switches); false if the guard is off */
 void stack_guard_get(uint32_t *lo, uint32_t *hi);
+
+#ifdef __cplusplus
+}
+#endif

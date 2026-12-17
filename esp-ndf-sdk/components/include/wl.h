@@ -2,6 +2,9 @@
  * wear_levelling (v2, 4 KB sectors): a volume moves between esp-ndf and
  * esp_vfs_fat_spiflash_mount_rw_wl in both directions. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "bdev.h"
 
 typedef struct {
@@ -18,3 +21,7 @@ typedef struct {
 /* Mount (creating the WL layout on a blank/foreign partition) and expose it
  * as a block device of 4 KB sectors. */
 int wl_mount(wl_t *w, bdev_t *b, const partition_t *p);
+
+#ifdef __cplusplus
+}
+#endif

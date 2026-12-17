@@ -3,6 +3,9 @@
  * +NDF_OTA_XIP_OFF). With rollback (NDF_OTA_ROLLBACK) a new image must call ota_mark_valid() during its first boot,
  * else the loader drops it at the next reset and boots the previous one. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "partition.h"
 
@@ -21,3 +24,7 @@ int  ota_set_key(const uint8_t pub[64], uint32_t min_version);
 int  ota_set_boot(const partition_t *slot);     /* next reset boots it (state NEW) */
 int  ota_mark_valid(void);                      /* confirm the running image (rollback off for it) */
 int  ota_state(void);                           /* state of the running image's select entry, OTA_UNDEFINED if none */
+
+#ifdef __cplusplus
+}
+#endif

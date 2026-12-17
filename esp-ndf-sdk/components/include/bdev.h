@@ -1,6 +1,9 @@
 /* Block device: fixed-size sectors. Filesystems (FAT) sit on top; flash
  * partitions, wear-levelled flash and SD cards implement it. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 #include "partition.h"
 
@@ -17,3 +20,7 @@ int bdev_partition(bdev_t *b, const partition_t *p);
 
 /* sectors [s, s + n) inside the device, without overflow: every bdev read/write checks this */
 static inline bool bdev_range_ok(const bdev_t *b, uint32_t s, uint32_t n) { return s <= b->sector_count && n <= b->sector_count - s; }
+
+#ifdef __cplusplus
+}
+#endif

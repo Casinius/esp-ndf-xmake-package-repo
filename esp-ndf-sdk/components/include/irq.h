@@ -1,6 +1,9 @@
 /* Interrupt API. Handlers run with the FPU disabled (float use = fault).
  * Levels 1..5; higher preempts lower. Level 4/5 for hard-real-time paths. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef void (*irq_fn_t)(void *arg);
@@ -27,3 +30,7 @@ void irq_install(int cpu_int, irq_fn_t fn, void *arg);
  * One naked handler per level per core. Returns the CPU interrupt or -1. */
 int  irq_naked(int src, int level, void (*handler)(void));
 void irq_naked_install(int cpu_int, void (*handler)(void));
+
+#ifdef __cplusplus
+}
+#endif

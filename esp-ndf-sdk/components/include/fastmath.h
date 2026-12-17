@@ -5,6 +5,9 @@
  *   fm_rsqrtf / fm_sqrtf (rsqrt0 seed + Newton): rel error <= 2e-7
  * Vector forms process n values (any alignment). Q15 / Q31 helpers: rounding, saturating. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 float fm_sinf(float x);
@@ -32,3 +35,7 @@ static inline q31_t q31_mul(q31_t a, q31_t b) { return q31_sat(((int64_t)a * b +
 static inline q31_t q31_add(q31_t a, q31_t b) { return q31_sat((int64_t)a + b); }
 static inline q31_t q31_from_f(float f) { double v = (double)f * 2147483648.0; return q31_sat((int64_t)(v + (v >= 0 ? 0.5 : -0.5))); }
 static inline float q31_to_f(q31_t q) { return (float)q * (1.0f / 2147483648.0f); }
+
+#ifdef __cplusplus
+}
+#endif

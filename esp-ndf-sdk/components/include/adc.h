@@ -2,6 +2,9 @@
  * (same curve-fitting math as ESP-IDF, integer-exact).
  * Unit 1: channel n = GPIO n+1 (1..10). Unit 2: channel n = GPIO n+11 (11..20). */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "ndf.h"
 
 typedef enum { ADC_ATTEN_0DB = 0, ADC_ATTEN_2_5DB = 1, ADC_ATTEN_6DB = 2, ADC_ATTEN_12DB = 3 } adc_atten_t;
@@ -44,3 +47,7 @@ int  adc_cont_monitor(int idx, int ch, int low, int high, adc_mon_fn_t fn, void 
 /* internal, shared with the one-shot driver */
 void adc_power_up(void);
 void adc_load_code(int unit, int atten);
+
+#ifdef __cplusplus
+}
+#endif

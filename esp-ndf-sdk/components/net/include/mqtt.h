@@ -3,6 +3,9 @@
  * refused as 1), PINGREQ keep-alive. Defaults as esp-mqtt: keep-alive 120 s, retransmit 1 s, 1024-byte messages. Runs from net_poll().
  * The packet codec (mqtt_pkt.c) is pure: the host tests and the fuzzer drive it. Not done: mqtts://, QoS 2, more than one QoS 1 message in flight. */
 #pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include <stdint.h>
 
 #ifndef NDF_MQTT_BUF
@@ -35,3 +38,7 @@ int      mqtt_parse_publish(const uint8_t *p, unsigned n, uint8_t flags, const u
 unsigned mqtt_build_connect(uint8_t *o, unsigned max, const char *id, const mqtt_cfg_t *c);   /* 0 = does not fit */
 unsigned mqtt_build_publish(uint8_t *o, unsigned max, const char *topic, const void *p, unsigned n, int qos, int retain, int dup, uint16_t pid);
 unsigned mqtt_build_subscribe(uint8_t *o, unsigned max, uint16_t pid, const char *topic, int qos, int unsub);
+
+#ifdef __cplusplus
+}
+#endif
