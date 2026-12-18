@@ -89,17 +89,20 @@ package("esp-ndf-sdk")
         local sourcedir = package:sourcedir()
         -- the payload: the engine, the sources it compiles and the tools; the
         -- applications and the addon are not part of it
+        --
+        -- it is always a real copy, also in dev: a symlink farm would make the
+        -- compiler open SDK headers through build/.packages/<hash>/..., and
+        -- anything that embeds __FILE__ (the ETL's error strings do) would then
+        -- differ from the in-tree build at the same settings.  Editing the SDK
+        -- tree needs `xmake require --uninstall esp-ndf-sdk` (or a fresh build
+        -- dir) to refresh the copy.
         for _, name in ipairs({"components", "xmake", "tools", "boards.json", "LICENSE"}) do
             local dst = path.join(installdir, name)
             if os.isdir(dst) or os.isfile(dst) then
                 os.tryrm(dst)
             end
             if sourcedir then
-                -- dev: a symlink, so the next build sees the tree as it is now
-                local ok = try { function () os.ln(path.join(sourcedir, name), dst); return true end }
-                if not ok or not (os.isdir(dst) or os.isfile(dst)) then
-                    os.cp(path.join(sourcedir, name), installdir)
-                end
+                os.cp(path.join(sourcedir, name), installdir)
             else
                 -- release: copy the extracted tarball out
                 os.cp(name, installdir)

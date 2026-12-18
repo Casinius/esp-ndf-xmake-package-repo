@@ -66,6 +66,7 @@ NDF_APPS =
     "components/lib/test_apps/dsp_lib",                  
     "components/lib/test_apps/ecc_bench",                
     "components/lib/test_apps/ecc_unit",                 
+    "components/lib/test_apps/etl_test",                 
     "components/lib/test_apps/fastmath_test",            
     "components/lib/test_apps/lib_unit",                 
     "components/lib/test_apps/libc_test",                

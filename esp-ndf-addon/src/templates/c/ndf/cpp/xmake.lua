@@ -8,8 +8,9 @@ includes("@addon/esp-ndf/config")
 
 target("${TARGET_NAME}")
     -- the toolchain, the SDK sources, the images and flashing.  The .cpp
-    -- sources turn the C++ path on by themselves (components/lib/cxx/cxx.cpp
-    -- and the engine's C++ flags); `cpp = false` would turn it off.
+    -- sources turn the C++ path on by themselves (gnu++23, the runtime in
+    -- components/lib/cxx and the ETL include directory); `cpp = false` would
+    -- turn it off.
     add_rules("@addon/esp-ndf/app", {
         -- xip = "all", components = {"ble_host"}, stack1 = 4096,
     })

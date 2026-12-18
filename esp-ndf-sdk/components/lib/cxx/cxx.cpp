@@ -16,4 +16,13 @@ extern "C" {
 void *__dso_handle = 0;
 void __cxa_pure_virtual(void) { abort(); }
 int __cxa_atexit(void (*)(void *), void *, void *) { return 0; }   // statics live for ever (no exit)
+
+// newlib's assert() is undefined without a libc (the ETL's default assert function, etl_profile.h:
+// ETL_USE_ASSERT_FUNCTION, calls it): report like NDF_ASSERT and halt, components/soc/esp32s3/sys.c
+void ndf_assert_fail(const char *file, int line, const char *cond) __attribute__((noreturn));
+void __assert_func(const char *file, int line, const char *func, const char *expr)
+{
+    (void)func;
+    ndf_assert_fail(file, line, expr);
+}
 }

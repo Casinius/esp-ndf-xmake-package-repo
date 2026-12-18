@@ -441,14 +441,21 @@ end
 
 local BASE_FLAGS = {
     "-mabi=call0", "-mlongcalls", "-mtext-section-literals", "-O2", "-g",
+    "-std=gnu23",
     "-ffreestanding", "-fno-builtin", "-ffunction-sections", "-fdata-sections",
     "-fstack-protector-strong", "-Wformat", "-Wformat-security", "-Wall",
     "-Wextra", "-Wno-unused-function",
 }
 
+-- the C++ flags replace the C standard and drop -fno-builtin (C++ wants the
+-- compiler's builtins); everything else of BASE_FLAGS stays as the C build
 local CXX_FLAGS = {
-    "-std=gnu++17", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
+    "-std=gnu++23", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics",
     "-fno-use-cxa-atexit",
+    -- -ffreestanding makes libstdc++'s <math.h> wrapper include <cmath>, which
+    -- GCC 15 marks hosted-only; the ETL (etl/limits.h) needs the C <math.h>.
+    -- The ETL uses ETL_NO_STL, so this is the only C wrapper it can reach.
+    "-D_GLIBCXX_INCLUDE_NEXT_C_HEADERS",
 }
 
 local function includes(cfg)
@@ -471,6 +478,11 @@ local function includes(cfg)
     end
     for _, component in ipairs(cfg.components) do
         table.insert(incs, path.join(C, component, "include"))
+    end
+    if cfg.cpp then
+        -- the Embedded Template Library: C++ only, so a C application never
+        -- sees this directory (nor the ETL's etl_profile.h)
+        table.insert(incs, path.join(C, "lib/etl/include"))
     end
     return incs
 end
@@ -516,7 +528,8 @@ end
 local function flags(cfg, cxx)
     local f = {}
     for _, flag in ipairs(BASE_FLAGS) do
-        if not (cxx and flag == "-fno-builtin") then
+        -- C++: no -fno-builtin, and CXX_FLAGS carries the C++ standard instead
+        if not (cxx and (flag == "-fno-builtin" or flag == "-std=gnu23")) then
             table.insert(f, flag)
         end
     end
@@ -526,7 +539,6 @@ local function flags(cfg, cxx)
     -- __FILE__ (and the debug info) must not depend on where the tree lives.
     -- The application's own sources are compiled by their path inside the tree,
     -- so that path is mapped back to the bare name the make build produced.
-    table.insert(f, "-ffile-prefix-map=" .. ROOT .. "/=")
     table.insert(f, "-ffile-prefix-map=" .. cfg.dir .. "/=")
     if cfg.label and cfg.label ~= "" and cfg.label ~= "." then
         table.insert(f, "-ffile-prefix-map=" .. cfg.label .. "/=")
@@ -539,6 +551,11 @@ local function flags(cfg, cxx)
             table.insert(f, "-ffile-prefix-map=" .. prefix .. "/=")
         end
     end
+    -- the SDK root map goes last: gcc applies the maps from the end of the
+    -- command line, so the SDK sources (including headers that embed __FILE__,
+    -- e.g. the ETL's) are mapped to their SDK-relative path even when the SDK
+    -- lives inside the project directory (build/.packages/...)
+    table.insert(f, "-ffile-prefix-map=" .. ROOT .. "/=")
     if cxx then
         for _, flag in ipairs(CXX_FLAGS) do table.insert(f, flag) end
     end

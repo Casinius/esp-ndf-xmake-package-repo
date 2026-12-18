@@ -62,12 +62,15 @@ two- or three-line Makefile:
 | `flash_mode`, `flash_freq`, `boot_fast`, `boot_load_addr`, `xip_addr`, `xip_size`, `ota_xip_off`, `part_table_addr` | per-application overrides of the image layout defaults |
 | `test` | `kind`, `pass`, `board`, `timeout`, `host`, `note`, `allow`, `quiet` — read by `tools/ndf_test.py`, not by the build |
 
-C++ is first-class: every public header under `components/include/` and `components/*/include/` wraps its
-declarations in `extern "C"` itself (after `#pragma once`), so a C++ source includes them with no wrapper,
-and a C++ application writes `NDF_MAIN` (`ndf.h`; `extern "C" int main(void)`) because the startup code
-calls the unmangled C symbol. `cpp` (or, for the addon rule, a `.cpp`/`.cc`/`.cxx` source) links
-`components/lib/cxx/cxx.cpp` — new/delete, the pure-virtual trap, the static constructors — with no
-libstdc++, no exceptions and no RTTI.
+The C standard is `gnu23` and the C++ standard is `gnu++23` (explicit in the engine's flags;
+`-ffreestanding` and `-fno-builtin` stay). C++ is first-class: every public header under
+`components/include/` and `components/*/include/` wraps its declarations in `extern "C"` itself (after
+`#pragma once`), so a C++ source includes them with no wrapper, and a C++ application writes `NDF_MAIN`
+(`ndf.h`; `extern "C" int main(void)`) because the startup code calls the unmangled C symbol. `cpp` (or, for
+the addon rule, a `.cpp`/`.cc`/`.cxx` source) links `components/lib/cxx/cxx.cpp` — new/delete, the
+pure-virtual trap, the static constructors — with no libstdc++, no exceptions and no RTTI, and puts the
+vendored ETL 20.49.0 headers (`components/lib/etl/include/`, profile `etl_profile.h`) on the include path
+for C++ targets only.
 
 An application may add its own `<app>/ndf_config.h` (C options) and `<app>/app.cfg` (build options, written
 by `xmake menuconfig`). `app.cfg` holds `KEY = value` lines with the same keys as the old `app.mk`; `KEY ?=`

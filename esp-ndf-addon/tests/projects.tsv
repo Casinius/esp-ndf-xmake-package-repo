@@ -14,6 +14,7 @@ box3_lcd	examples/box3/box3_lcd
 box3_mic	examples/box3/box3_mic
 box3_touch	examples/box3/box3_touch
 cpp_test	components/lib/test_apps/cpp_test
+etl_test	components/lib/test_apps/etl_test
 rf_154	examples/rf/rf_154
 rf_afc	examples/rf_lab/rf_afc
 rf_cal	examples/rf/rf_cal

@@ -659,6 +659,18 @@
       }
     },
     {
+      "path": "components/lib/test_apps/etl_test",
+      "name": "etl_test",
+      "target": "components_lib_test_apps_etl_test",
+      "desc": "Embedded Template Library 20.49.0 on esp-ndf: fixed-capacity vector/map/queue/string, in-place construction, no libstdc++, no exceptions, C++23 (consteval, std::to_underlying).",
+      "test": {
+        "kind": "unit",
+        "board": "devkit",
+        "timeout": "90"
+      },
+      "cpp": true
+    },
+    {
       "path": "components/lib/test_apps/fastmath_test",
       "name": "fastmath_test",
       "target": "components_lib_test_apps_fastmath_test",
