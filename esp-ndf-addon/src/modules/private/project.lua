@@ -190,11 +190,17 @@ local function truthy(v)
     return v == "y" or v == "1" or v == "yes" or v == "true" or v == "on"
 end
 
-local function dry_run()
+local function config_dry_run()
     local dry = config.get("dry-run")
     if dry == nil then dry = config.get("dry_run") end
     if dry ~= nil then return truthy(dry) end
     return truthy(os.getenv("NDF_DRY_RUN"))
+end
+
+-- the dry-run switch of one call: an explicit value wins over the configuration
+local function want_dry(v)
+    if v == nil then return config_dry_run() end
+    return truthy(v)
 end
 
 -- flash the target like `xmake install`
@@ -208,7 +214,7 @@ function flash(target, opt)
     end
     local esp, argv = engine().flash_argv(target, opt)
     assert(esp, "esptool not found: install the esptool xmake package, or set $NDF_ESPTOOL")
-    if opt.dry_run or dry_run() then
+    if want_dry(opt.dry_run) then
         print(esp .. " " .. table.concat(argv, " "))
         return
     end
@@ -218,20 +224,26 @@ function flash(target, opt)
 end
 
 -- the serial console, `xmake run` after flashing
-function monitor()
-    local port = config.get("port") or board.default_port(sdkdir())
-    local baud = config.get("monitor_baud") or "115200"
+--
+-- opt.port / opt.baud override the configuration (the `xmake monitor` task
+-- passes its own --port / --monitor_baud), opt.dry_run prints the command.
+-- The serial-tools console has no dry run, so a dry run always prints the
+-- portable pyserial command instead of opening the port.
+function monitor(opt)
+    opt = opt or {}
+    local port = opt.port or config.get("port") or board.default_port(sdkdir())
+    local baud = opt.baud or config.get("monitor_baud") or "115200"
+    local dry = want_dry(opt.dry_run)
+    local argv = {"-m", "serial.tools.miniterm", tostring(port or ""), tostring(baud)}
+    if dry then
+        print("python3 " .. table.concat(argv, " "))
+        return
+    end
     -- the serial module comes from the serial-tools addon; fall back to the
     -- pyserial console when it is not installed
     local serial = try { function () return import("@addon.serial-tools.serial") end }
     if serial then
         serial.monitor(port, {baud = baud})
-        return
-    end
-    -- serial-tools is not installed: use the same pyserial console as the tree
-    local argv = {"-m", "serial.tools.miniterm", tostring(port or ""), tostring(baud)}
-    if dry_run() then
-        print("python3 " .. table.concat(argv, " "))
         return
     end
     os.execv("python3", argv)
@@ -240,4 +252,49 @@ end
 -- the flash command of a dry run, for `xmake install --dry-run`-style tests
 function flash_dry(target)
     flash(target, {dry_run = true})
+end
+
+-- the target `xmake flash` / `xmake monitor` act on: the only target, or the
+-- first default and enabled one (the same target `xmake` builds)
+local function default_target()
+    local proj = import("core.project.project")
+    local targets = proj.ordertargets()
+    if #targets == 1 then return targets[1] end
+    for _, t in ipairs(targets) do
+        if t:is_default() and t:is_enabled() then return t end
+    end
+    return targets[1]
+end
+
+-- build the target first, exactly like the in-tree `xmake flash` does
+-- (os.programfile() is this xmake), then flash it
+local function build(target, dry)
+    local argv = {"b", target:name()}
+    if dry then
+        print("xmake " .. table.concat(argv, " "))
+    end
+    local ok = os.execv(os.programfile(), argv)
+    if ok ~= 0 then
+        raise("esp-ndf: the build failed (exit %s), not flashing", tostring(ok))
+    end
+end
+
+-- `xmake flash`: build, then the esptool write_flash of `xmake install`
+function task_flash(opt)
+    opt = opt or {}
+    -- a task does not get the project configuration loaded for it (unlike
+    -- install/run), so read xmake.conf first for --baud/--port/boards.json
+    config.load()
+    local target = default_target()
+    assert(target, "esp-ndf: no target to flash")
+    local dry = want_dry(opt.dry_run)
+    build(target, dry)
+    flash(target, {dry_run = dry, port = opt.port, baud = opt.baud})
+end
+
+-- `xmake monitor`: the serial console only, no flashing
+function task_monitor(opt)
+    opt = opt or {}
+    config.load()
+    monitor({dry_run = opt.dry_run, port = opt.port, baud = opt.monitor_baud or opt.baud})
 end

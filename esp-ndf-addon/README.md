@@ -11,7 +11,9 @@ xmake addon --install "$PWD"
 xmake create -t ndf.blink -l c myapp && cd myapp
 xmake f --board=devkit
 xmake                 # app.elf, loader.bin, rtcboot.bin, app.bin, xip.bin, ota.bin, partitions.bin
+xmake flash           # build, then flash (same as install)
 xmake install         # flash
+xmake monitor         # serial console only
 xmake run             # flash, then the serial console
 ```
 
@@ -94,7 +96,9 @@ xmake addon --remove esp-ndf      # to reinstall after editing the payload
 
 The addon declares `serial-tools` as a dependency.  If it is not installed,
 `xmake run` still works: the monitor falls back to
-`python3 -m serial.tools.miniterm`.
+`python3 -m serial.tools.miniterm`.  A dry run (`xmake monitor --dry-run`)
+always prints that miniterm command: the serial-tools console has no dry run
+and must never open the port.
 
 ## Create and configure
 
@@ -183,15 +187,35 @@ options override them, in that order.
 | `--sdk_dir` | directory | SDK tree (wins over `$NDF_SDK_DIR` and the package) |
 | `--dry-run` | `y`, `n` | print the flash/monitor commands, do not run them |
 
+### task options (`xmake flash`, `xmake monitor`)
+
+The two tasks are defined by the same include, so every project that loads it
+gets them (a global plugin would collide with the other board addons):
+
+| Task option | Task | Meaning |
+|---|---|---|
+| `--dry-run` | `flash`, `monitor` | print the commands, do not run them |
+| `--port=<dev>` | `flash`, `monitor` | serial port (default: the `xmake f --port`, then `boards.json`) |
+| `--baud=<rate>` | `flash` | flashing baud rate (default: the `xmake f --baud`) |
+| `--monitor_baud=<rate>` | `monitor` | monitor baud rate (default: the `xmake f --monitor_baud`) |
+
 ## Build, flash, monitor
 
 ```sh
 xmake                 # app.elf, app.bin, app_ram.elf, xip.bin, ota.bin,
                       # loader.bin, rtcboot.bin, partitions.bin
+xmake flash           # build the target, then esptool write_flash
 xmake install         # esptool write_flash
+xmake monitor         # serial console only, no flashing
 xmake run             # flash, then the serial console
 xmake -P . clean      # remove the build directory
 ```
+
+`xmake flash` and `xmake monitor` are project tasks of
+`includes("@addon/esp-ndf/config")`; the SDK's in-tree build defines its
+`flash`/`monitor` tasks the same way.  `flash` builds the selected/default
+target first, like the in-tree `xmake flash`, then writes the same regions as
+`xmake install`; `monitor` does not flash.
 
 The flash layout is the tree's fast-boot image:
 
@@ -203,19 +227,27 @@ The flash layout is the tree's fast-boot image:
 | `0x300000` | `xip.bin` (`xip_addr`, only when `xip` != `off`) |
 | `0x80000` | `partitions.bin` (`part_table_addr`) |
 
-A dry run prints the exact command and never opens the port:
+A dry run prints the exact commands and never opens the port (the flash dry
+run still builds, so the images it prints exist):
 
 ```sh
-xmake f --dry-run=y
-xmake install -y
+xmake flash --dry-run
+# xmake b <target>
 # <esptool> --chip esp32s3 -p <port> --baud 460800 write_flash 0x0 .../loader.bin
 #           0x1000 .../rtcboot.bin 0x2000 .../app.bin 0x300000 .../xip.bin
 #           0x80000 .../partitions.bin
+
+xmake monitor --dry-run
+# python3 -m serial.tools.miniterm <port> 115200
+
+xmake f --dry-run=y
+xmake install -y
+# the same esptool line
 ```
 
 `on_run`/`on_install` flash, `on_run` then opens the console through the
-`serial-tools` addon (or the pyserial miniterm fallback).  There is no
-`xmake flash` plugin: plugin names are global.
+`serial-tools` addon (or the pyserial miniterm fallback); the `monitor` task
+opens only the console.
 
 ## C++
 
@@ -396,9 +428,9 @@ cd /path/to/esp-ndf-sdk/components/arch/test_apps/irq_latency && xmake
 - The rule sets `build.ccache`, `check.auto_ignore_flags`,
   `check.auto_map_flags` and `build.intermediate_directory` on the target:
   xmake ignores project-scope `set_policy()` calls made from an addon include.
-- `xmake install` mirrors the tree's `write_flash` command and appends the
-  partition table at `part_table_addr` (the tree flashes it only with
-  `xmake partition`).
+- `xmake install` (and the `xmake flash` task) mirrors the tree's
+  `write_flash` command and appends the partition table at `part_table_addr`
+  (the tree flashes it only with `xmake partition`).
 - The package payload is the SDK sources, not a prebuilt library: the build
   configuration (xip, `--no-accel`, stacks, boot/OTA layout) is resolved at
   link time.  `esp-ndf-sdk` installs `components/`, `xmake/`, `tools/`,

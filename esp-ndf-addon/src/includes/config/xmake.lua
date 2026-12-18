@@ -121,3 +121,58 @@ if addondir and addondir ~= "" then
 end
 
 add_requires("esp-ndf")
+
+-- ---------------------------------------------------------------------------
+-- project tasks: `xmake flash` and `xmake monitor`
+--
+-- They are defined here, in the include a project loads, and not as a global
+-- plugin: a plugin name is global and the other board addons would collide
+-- with it.  The SDK's own tree defines its flash/monitor tasks the same way.
+-- A project that does not include this file does not get them.
+--
+-- @note xmake 3.1 refuses a task without a category and a menu, hence
+-- set_category("plugin") + set_menu{}.
+
+task("flash")
+    set_category("plugin")
+    set_menu
+    {
+        usage = "xmake flash [--dry-run] [--port=<dev>] [--baud=<rate>]",
+        description = "build, then flash the loader, the RTC boot stage, the application, the code blob and the partitions",
+        options =
+        {
+            {'d', "dry-run", "k",  nil, "print the commands instead of running them"},
+            {'p', "port",     "kv", nil, "serial port (default: the --port option or boards.json)"},
+            {'b', "baud",     "kv", nil, "flashing baud rate (default: the --baud option)"},
+        }
+    }
+    on_run(function ()
+        local option = import("core.base.option")
+        import("@self.private.project").task_flash({
+            dry_run = option.get("dry-run"),
+            port    = option.get("port"),
+            baud    = option.get("baud"),
+        })
+    end)
+
+task("monitor")
+    set_category("plugin")
+    set_menu
+    {
+        usage = "xmake monitor [--dry-run] [--port=<dev>] [--monitor_baud=<rate>]",
+        description = "open the serial console on the configured port",
+        options =
+        {
+            {'d', "dry-run",     "k",  nil, "print the command instead of running it"},
+            {'p', "port",        "kv", nil, "serial port (default: the --port option or boards.json)"},
+            {'m', "monitor_baud", "kv", nil, "monitor baud rate (default: the --monitor_baud option)"},
+        }
+    }
+    on_run(function ()
+        local option = import("core.base.option")
+        import("@self.private.project").task_monitor({
+            dry_run      = option.get("dry-run"),
+            port         = option.get("port"),
+            monitor_baud = option.get("monitor_baud"),
+        })
+    end)
