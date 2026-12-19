@@ -17,8 +17,8 @@
 --   $ xmake
 --   $ cmp build/app.bin <esp-ndf-sdk>/examples/system/rtc_hold/build/app.bin
 --
--- Dev only: NDF_ADDON_DIR points at the addon repository of a working tree
--- (the directory that holds xmake-repo/), NDF_SDK_DEVDIR at the SDK tree the
+-- Dev only: NDF_ADDON_DIR points at the addon directory of a working tree
+-- (its parent directory holds packages/), NDF_SDK_DEVDIR at the SDK tree the
 -- package installs its payload from (`tests/run.sh` exports both).
 --
 local addondir = os.getenv("NDF_ADDON_DIR")

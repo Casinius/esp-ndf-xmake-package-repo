@@ -63,5 +63,5 @@ package("esp-ndf")
 
     on_test(function (package)
         os.vrunv(GCC_PREFIX .. "gcc", {"--version"})
-        os.vrunv("esptool", {"version"})
+        os.vrunv("esptool", { "version"})
     end)

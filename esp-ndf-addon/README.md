@@ -24,7 +24,7 @@ payload (`esp-ndf-sdk`), the cross compiler (`xtensa-esp-elf`) and esptool
 toolchain.  `$NDF_SDK_DIR` is only an override.
 
 This is phase **P2 (packaging)**: two xmake packages
-([`xmake-repo/`](xmake-repo/README.md)) replace the `$NDF_SDK_DIR` requirement,
+(`packages/e/esp-ndf/` and `packages/e/esp-ndf-sdk/`) replace the `$NDF_SDK_DIR` requirement,
 two templates (`ndf.blink` in C, `ndf.cpp` in C++), the acceptance project (`tests/projects/sysinfo`)
 and the 41 ported applications of batches 1 to 4 (see
 [Ported examples](#ported-examples)), plus the suite that rebuilds and
@@ -35,11 +35,11 @@ under [Not ported yet](#not-ported-yet).
 ## Layout
 
 ```
-esp-ndf-addon/                     this repository (the addon)
+esp-ndf-addon/                     this repository (the addon payload)
 esp-ndf-sdk/                       the sibling SDK tree (sources + the xmake engine)
-addon.lua                          addon("esp-ndf") set_sourcedir("src")
-xmake-repo/packages/e/esp-ndf/     the toolchain package: xtensa-esp-elf + esptool + esp-ndf-sdk
-xmake-repo/packages/e/esp-ndf-sdk/ the SDK payload (components/, xmake/, tools/), NDF_SDK_DIR
+addon.lua                          root addon manifest (set_sourcedir("esp-ndf-addon/src"))
+packages/e/esp-ndf/                the toolchain package: xtensa-esp-elf + esptool + esp-ndf-sdk
+packages/e/esp-ndf-sdk/            the SDK payload package recipe (components/, xmake/, tools/), NDF_SDK_DIR
 src/toolchains/ndf/                the cross toolchain + the two-stage front end
 src/rules/ndf/xmake.lua            the application rule (`@addon/esp-ndf/app`)
 src/includes/config/xmake.lua      the options (`@addon/esp-ndf/config`)
@@ -64,7 +64,7 @@ package.
 | What | Where |
 |---|---|
 | xmake | 3.1.2 or newer |
-| `esp-ndf` package | `xmake-repo/packages/e/esp-ndf` (published to xmake-repo in P3), installed by `add_requires("esp-ndf")` |
+| `esp-ndf` package | `packages/e/esp-ndf` (published to xmake-repo in P3), installed by `add_requires("esp-ndf")` |
 | SDK tree | the `esp-ndf-sdk` package of the dependency chain; `--sdk_dir=<dir>` and `$NDF_SDK_DIR` override it; contains `components/`, `xmake/`, `tools/` |
 | xtensa compiler | the `xtensa-esp-elf` package (a dependency of `esp-ndf`); `$NDF_XTENSA`, `xmake f --xtensa=<dir>` and `~/.espressif/tools/xtensa-esp-elf/*/...` override it |
 | esptool | the `esptool` package (a dependency of `esp-ndf`); `$NDF_ESPTOOL` and `PATH` override it |
@@ -332,13 +332,13 @@ with a `consteval` capacity, `etl::sort` with a lambda, `std::to_underlying`,
 
 ## Dev tree (the local repository)
 
-The packages of [`xmake-repo/`](xmake-repo/README.md) are published to
-`xmake-repo` in P3.  Until then a working tree registers its own repository
-**once per machine**; projects then need no variable at all:
+The packages of `packages/` are published to `xmake-repo` in P3.  Until then a
+working tree registers its own repository **once per machine**; projects then
+need no variable at all:
 
 ```sh
-xrepo add-repo esp-ndf-local /path/to/esp-ndf-addon/xmake-repo   # once
-cd esp-ndf-addon && xmake addon --install "$PWD"                 # the addon
+xrepo add-repo esp-ndf-local /path/to/esp-ndf   # once
+cd esp-ndf-addon && xmake addon --install "$PWD"  # the addon
 cd /tmp && xmake create -t ndf.blink -l c ndf-blink && cd ndf-blink
 xmake f --board=devkit && xmake                                   # no export needed
 ```
@@ -351,7 +351,7 @@ overrides, and **only** the addon/tests read them:
 
 | Variable | Read by | Meaning |
 |---|---|---|
-| `NDF_ADDON_DIR` | `includes("@addon/esp-ndf/config")` and the test projects | register this addon repository's `xmake-repo/` as `esp-ndf-local` for one project (the equivalent of the one-time `xrepo add-repo`) |
+| `NDF_ADDON_DIR` | `includes("@addon/esp-ndf/config")` and the test projects | register the repository root's `packages/` as `esp-ndf-local` for one project (the equivalent of the one-time `xrepo add-repo`) |
 | `NDF_SDK_DEVDIR` | the `esp-ndf-sdk` package (`on_source`/`on_install`) | install the payload from this tree instead of the auto-detected sibling (or the release tarball) |
 
 ### `error: no any matched platform for this package(esp-ndf)!`
@@ -362,7 +362,7 @@ package left over from an aborted install).  Register the local repository as
 above, or remove the stale one:
 
 ```sh
-xrepo rm-repo esp-ndf-local && xrepo add-repo esp-ndf-local /path/to/esp-ndf-addon/xmake-repo
+xrepo rm-repo esp-ndf-local && xrepo add-repo esp-ndf-local /path/to/esp-ndf
 xmake require --uninstall esp-ndf esp-ndf-sdk    # if a stale install remains
 ```
 

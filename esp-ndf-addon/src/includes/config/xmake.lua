@@ -114,9 +114,9 @@ set_defaultarchs("cross|xtensa")
 -- xmake-repo; a dev tree registers its local repository first.
 local addondir = os.getenv("NDF_ADDON_DIR")
 if addondir and addondir ~= "" then
-    local repodir = path.absolute(path.join(addondir, "xmake-repo"))
-    if os.isdir(repodir) then
-        add_repositories("esp-ndf-local " .. repodir)
+    local reporoot = path.absolute(path.join(addondir, ".."))
+    if os.isdir(path.join(reporoot, "packages")) then
+        add_repositories("esp-ndf-local " .. reporoot)
     end
 end
 

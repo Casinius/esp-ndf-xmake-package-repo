@@ -51,7 +51,7 @@ IMAGES="app.bin loader.bin rtcboot.bin xip.bin ota.bin"
 # the SDK is the sibling directory of this addon checkout:
 #   <repo>/esp-ndf-addon/tests/run.sh  ->  <repo>/esp-ndf-sdk
 SDK=${NDF_SDK_DIR:-${NDF_SDK_DEVDIR:-$(cd "$HERE/../../esp-ndf-sdk" && pwd)}}
-# the addon repository of this tree: its local xmake-repo holds the packages
+# the addon directory of this tree: the repo-root packages/ holds the package recipes
 ADDON=$(cd "$HERE/.." && pwd)
 JOBS=8
 ORACLE=1

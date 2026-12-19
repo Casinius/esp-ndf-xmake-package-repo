@@ -1,7 +1,13 @@
 // C++ runtime for esp-ndf (no libstdc++): heap-backed new/delete, pure-virtual trap, the bits the ABI needs.
 #include <stddef.h>
 #include <new>
+#include <console.h>
 extern "C" void *malloc(size_t); extern "C" void free(void *); extern "C" void abort(void);   // components/lib/heap.c, components/lib/stdlib.c
+
+// etl::print()/etl::println() (etl/print.h) forward every character to this
+// port.  The weak default writes to the SDK console; an application that wants
+// another sink defines a strong etl_putchar() of its own.
+extern "C" __attribute__((weak)) void etl_putchar(int c) { putchar(c); }
 
 void *operator new(size_t n) { void *p = malloc(n ? n : 1); if (!p) abort(); return p; }   // no exceptions: fail hard
 void *operator new[](size_t n) { return operator new(n); }
