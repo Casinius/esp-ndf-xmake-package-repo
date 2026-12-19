@@ -216,6 +216,22 @@ task("partition")
         import("ndf").task_partition(option.get("dry-run"))
     end)
 
+task("clangd")
+    set_category("plugin")
+    set_menu
+    {
+        usage = "xmake clangd [--app=<path>]",
+        description = "write compile_commands.json for clangd (the selected application)",
+        options =
+        {
+            {'a', "app", "kv", nil, "the application (path in apps.json)"},
+        }
+    }
+    on_run(function ()
+        local option = import("core.base.option")
+        import("ndf").task_clangd(option.get("app"))
+    end)
+
 task("backtrace")
     set_category("plugin")
     set_menu

@@ -145,10 +145,19 @@ make build. `xmake clean` removes the application's build folder. xmake's own co
 | the effective TEST_* keys of an application | `xmake ndf-info` |
 | remove one application's build folder | `xmake clean` |
 | regenerate the application list from `apps.json` | `xmake sync-apps` |
+| editor support for clangd | `xmake clangd [--app=<path>]` (writes a gitignored `compile_commands.json`) |
 
 `xmake list`, `xmake test`, `xmake build-all` and `xmake security-test` delegate to `tools/ndf_test.py`,
 `tools/build_all.py` and `tools/security_test.sh`; those read `apps.json` and `boards.json` instead of
 parsing Makefiles.
+
+## Editor support (clangd)
+
+Run `xmake clangd --app=<path>` (or `xmake clangd` from an application folder) to write
+`esp-ndf-sdk/compile_commands.json` for that app's config: semantic flags only, the target triple
+and the xtensa toolchain's header dirs, no codegen flags clang rejects. clangd finds it next to the
+sources and uses the target headers, not the host glibc ones. Regenerate it after changing an
+application, a component or `apps.json`; the file is gitignored.
 
 ## Layout
 
