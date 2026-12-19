@@ -20,6 +20,15 @@
  * type traits, limits, algorithms and hashes, so only C headers remain. */
 #define ETL_NO_STL
 
+/* The ETL formatter (etl/format.h, and etl/print.h on top of it) includes
+ * <cmath> for the floating point conversions.  GCC 15's libstdc++ header is
+ * hosted-only and refuses to compile under the SDK's -ffreestanding, and its
+ * throwing helpers are configured out of this toolchain, so the float path
+ * cannot work here.  Without this the whole of etl/print.h fails to compile;
+ * with it the integer and string conversions still work.  The SDK's printf
+ * (%f included) remains the way to print floating point values. */
+#define ETL_FORMAT_NO_FLOATING_POINT
+
 /* The compiler's <initializer_list> is a freestanding header and is already
  * part of std; without this the ETL (in no-STL mode) defines its own
  * std::initializer_list, which clashes with it. */
