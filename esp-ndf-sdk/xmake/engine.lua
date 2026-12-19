@@ -39,3 +39,8 @@ end
 function flash_argv(target, opt)
     return ndf.engine_flash_argv(target, opt)
 end
+
+-- compile_commands.json for clangd, written next to the external project
+function clangd(target)
+    return ndf.engine_clangd(target)
+end

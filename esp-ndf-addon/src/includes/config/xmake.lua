@@ -176,3 +176,15 @@ task("monitor")
             monitor_baud = option.get("monitor_baud"),
         })
     end)
+
+task("clangd")
+    set_category("plugin")
+    set_menu
+    {
+        usage = "xmake clangd",
+        description = "write compile_commands.json for the editor (clangd)",
+        options = {}
+    }
+    on_run(function ()
+        import("@self.private.project").task_clangd()
+    end)

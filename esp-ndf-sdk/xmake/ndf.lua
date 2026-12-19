@@ -1372,6 +1372,98 @@ function task_test()
     run("python3", {path.join(ROOT, "tools/ndf_test.py"), "run", dir}, false, dir)
 end
 
+-- the system include dirs of the real compiler: `<compiler> -E -v -x <lang> /dev/null`
+-- prints them on stderr between the two sentinel lines; keep absolute paths only
+local clangd_sysdirs = {}
+local function clangd_system_includes(program, lang)
+    local dirs = clangd_sysdirs[lang]
+    if not dirs then
+        local out, err = os.iorunv(program, {"-E", "-v", "-x", lang, "/dev/null"})
+        dirs = {}
+        local in_list = false
+        for line in tostring(err or ""):gmatch("[^\r\n]+") do
+            if line == "#include <...> search starts here:" then
+                in_list = true
+            elseif line == "End of search list." then
+                break
+            elseif in_list then
+                line = ws(line)
+                if line ~= "" and path.is_absolute(line) then
+                    table.insert(dirs, line)
+                end
+            end
+        end
+        if #dirs == 0 then
+            raise("no system include dirs from %s", program)
+        end
+        clangd_sysdirs[lang] = dirs
+    end
+    return dirs
+end
+
+-- pick compiler, -x mode and semantic flags from the file extension,
+-- not from the application language
+local function clangd_file_mode(ctx, absfile)
+    if absfile:endswith(".cpp") or absfile:endswith(".cc") or absfile:endswith(".cxx") then
+        return "c++", ctx.gxx, "c++"
+    elseif absfile:endswith(".S") then
+        return "asm", ctx.gcc, "assembler-with-cpp"
+    else
+        return "c", ctx.gcc, "c"
+    end
+end
+
+local function clangd_shquote(a)
+    if a:find(" ", 1, true) or a:find("\t", 1, true) then
+        return "'" .. a .. "'"
+    end
+    return a
+end
+
+-- one compile_commands.json entry for one source file (shared by the in-tree
+-- task and the external-project engine entry point)
+local function clangd_entry(ctx, absfile, musl)
+    local kind, program, xmode = clangd_file_mode(ctx, absfile)
+    -- c and asm share gcc's C system dirs; only c++ uses g++'s
+    local dirs_key = (kind == "c++") and "c++" or "c"
+    -- semantic flags only: no -mabi=call0 -mlongcalls ... (clang rejects them)
+    local flags = {program, "-target=xtensa-" .. SOC .. "-elf", "-nostdinc"}
+    for _, dir in ipairs(clangd_system_includes(program, dirs_key)) do
+        table.insert(flags, "-isystem" .. dir)
+    end
+    if kind == "c++" then
+        -- -nostdinc drops clang's own C++ headers; gcc's -v list carries them
+        for _, flag in ipairs(CXX_FLAGS) do table.insert(flags, flag) end
+        table.insert(flags, "-fshort-wchar")
+        table.insert(flags, "-D__WCHAR_MIN__=0")
+    elseif kind == "c" then
+        table.insert(flags, "-std=gnu23")
+        table.insert(flags, "-ffreestanding")
+        table.insert(flags, "-fno-builtin")
+    end
+    -- kind == "asm": no -std / -ffreestanding / -fno-builtin / -fshort-wchar
+    if musl then
+        table.insert(flags, "-include")
+        table.insert(flags, path.join(C, "lib/musl/features.h"))
+    end
+    for _, flag in ipairs(cfg_flags(ctx.cfg)) do table.insert(flags, flag) end
+    for _, inc in ipairs(includes(ctx.cfg)) do table.insert(flags, "-I" .. inc) end
+    table.insert(flags, "-x")
+    table.insert(flags, xmode)
+    table.insert(flags, "-c")
+    table.insert(flags, absfile)
+    local quoted = {}
+    for _, f in ipairs(flags) do table.insert(quoted, clangd_shquote(f)) end
+    return {directory = PROJECTDIR, command = table.concat(quoted, " "), file = absfile}
+end
+
+-- write compile_commands.json (json.encode + write_if_changed + the one-line print)
+local function write_compile_commands(ctx, entries, outfile, label)
+    write_if_changed(outfile, json.encode(entries) .. "\n")
+    print("compile_commands.json: " .. #entries .. " entries for " .. label
+        .. " (" .. outfile .. ", generated and gitignored)")
+end
+
 function task_clangd(app)
     if app then
         app = ws(app:gsub("/+$", ""))
@@ -1384,105 +1476,30 @@ function task_clangd(app)
         app = selected_or_error()
     end
     local ctx = context(app)
-    local cfg = ctx.cfg
-
-    -- the system include dirs of the real compiler: `<compiler> -E -v -x <lang> /dev/null`
-    -- prints them on stderr between the two sentinel lines; keep absolute paths only.
-    -- keyed by language (each language maps to one compiler; c vs c++ dirs differ)
-    local sysdirs = {}
-    local function system_includes(lang)
-        local dirs = sysdirs[lang]
-        if not dirs then
-            local program = (lang == "c++") and ctx.gxx or ctx.gcc
-            local out, err = os.iorunv(program, {"-E", "-v", "-x", lang, "/dev/null"})
-            dirs = {}
-            local in_list = false
-            for line in tostring(err or ""):gmatch("[^\r\n]+") do
-                if line == "#include <...> search starts here:" then
-                    in_list = true
-                elseif line == "End of search list." then
-                    break
-                elseif in_list then
-                    line = ws(line)
-                    if line ~= "" and path.is_absolute(line) then
-                        table.insert(dirs, line)
-                    end
-                end
-            end
-            if #dirs == 0 then
-                raise("no system include dirs from %s", program)
-            end
-            sysdirs[lang] = dirs
-        end
-        return dirs
-    end
-
-    -- pick compiler, -x mode and semantic flags from the file extension, not from the app
-    local function file_mode(absfile)
-        if absfile:endswith(".cpp") or absfile:endswith(".cc") or absfile:endswith(".cxx") then
-            return "c++", ctx.gxx, "c++"
-        elseif absfile:endswith(".S") then
-            return "asm", ctx.gcc, "assembler-with-cpp"
-        else
-            return "c", ctx.gcc, "c"
-        end
-    end
-
-    local function shquote(a)
-        if a:find(" ", 1, true) or a:find("\t", 1, true) then
-            return "'" .. a .. "'"
-        end
-        return a
-    end
-
-    local function entry(absfile, musl)
-        local kind, program, xmode = file_mode(absfile)
-        -- c and asm share gcc's C system dirs; only c++ uses g++'s
-        local dirs_key = (kind == "c++") and "c++" or "c"
-        -- semantic flags only: no -mabi=call0 -mlongcalls ... (clang rejects them)
-        local flags = {program, "-target=xtensa-" .. SOC .. "-elf", "-nostdinc"}
-        for _, dir in ipairs(system_includes(dirs_key)) do
-            table.insert(flags, "-isystem" .. dir)
-        end
-        if kind == "c++" then
-            -- -nostdinc drops clang's own C++ headers; gcc's -v list carries them
-            for _, flag in ipairs(CXX_FLAGS) do table.insert(flags, flag) end
-            table.insert(flags, "-fshort-wchar")
-            table.insert(flags, "-D__WCHAR_MIN__=0")
-        elseif kind == "c" then
-            table.insert(flags, "-std=gnu23")
-            table.insert(flags, "-ffreestanding")
-            table.insert(flags, "-fno-builtin")
-        end
-        -- kind == "asm": no -std / -ffreestanding / -fno-builtin / -fshort-wchar
-        if musl then
-            table.insert(flags, "-include")
-            table.insert(flags, path.join(C, "lib/musl/features.h"))
-        end
-        for _, flag in ipairs(cfg_flags(cfg)) do table.insert(flags, flag) end
-        for _, inc in ipairs(includes(cfg)) do table.insert(flags, "-I" .. inc) end
-        table.insert(flags, "-x")
-        table.insert(flags, xmode)
-        table.insert(flags, "-c")
-        table.insert(flags, absfile)
-        local quoted = {}
-        for _, f in ipairs(flags) do table.insert(quoted, shquote(f)) end
-        return {directory = ROOT, command = table.concat(quoted, " "), file = absfile}
-    end
-
     local entries = {}
     for _, rel in ipairs(ctx.sdk_sources) do
-        table.insert(entries, entry(path.join(ROOT, rel),
+        table.insert(entries, clangd_entry(ctx, path.join(ROOT, rel),
             rel:find("^components/lib/musl/") ~= nil))
     end
     for _, name in ipairs(ctx.app_sources) do
-        table.insert(entries, entry(path.join(ctx.dir, name), false))
+        table.insert(entries, clangd_entry(ctx, path.join(ctx.dir, name), false))
     end
+    write_compile_commands(ctx, entries, path.join(ROOT, "compile_commands.json"), app.path)
+end
 
-    local json_file = path.join(ROOT, "compile_commands.json")
-    write_if_changed(json_file, json.encode(entries) .. "\n")
-    print("compile_commands.json: " .. #entries .. " entries for " .. app.path
-        .. " (" .. json_file .. ", generated and gitignored)")
+-- compile_commands.json for an external (addon) project: SDK sources plus the
+-- application's own sources, written next to the project
+function engine_clangd(target)
+    local ctx = ctx_of(target)
+    local entries = {}
+    for _, rel in ipairs(ctx.sdk_sources) do
+        table.insert(entries, clangd_entry(ctx, path.join(ROOT, rel),
+            rel:find("^components/lib/musl/") ~= nil))
+    end
+    for _, src in ipairs(external_app_sources(target, ctx)) do
+        table.insert(entries, clangd_entry(ctx, path.join(PROJECTDIR, src), false))
+    end
+    write_compile_commands(ctx, entries, path.join(PROJECTDIR, "compile_commands.json"), target:name())
 end
 
 function task_list(filter)

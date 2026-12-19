@@ -15,6 +15,7 @@ xmake flash           # build, then flash (same as install)
 xmake install         # flash
 xmake monitor         # serial console only
 xmake run             # flash, then the serial console
+xmake clangd          # write compile_commands.json for the editor (clangd)
 ```
 
 No environment variable is needed: `add_requires("esp-ndf")` installs the SDK

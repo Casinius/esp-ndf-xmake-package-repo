@@ -298,3 +298,15 @@ function task_monitor(opt)
     config.load()
     monitor({dry_run = opt.dry_run, port = opt.port, baud = opt.monitor_baud or opt.baud})
 end
+
+-- `xmake clangd`: write compile_commands.json for the editor (clangd)
+function task_clangd()
+    config.load()
+    local target = default_target()
+    assert(target, "esp-ndf: no target to write compile_commands.json for")
+    assert(target:rule(RULENAME),
+        "esp-ndf: %s is not an esp-ndf application (missing the %s rule): " ..
+        "add add_rules(\"@addon/esp-ndf/app\") to its target",
+        target:name(), RULENAME)
+    engine().clangd(target)
+end
