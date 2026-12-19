@@ -52,7 +52,9 @@ void test_uart(void)
     run_baud(2000000);
     run_baud(5000000);
     dma();
-    uint8_t m[16] = "0123456789abcdef";
+    /* exactly 16 bytes, no NUL: a byte buffer for the wire, not a C string (the
+     * attribute tells gcc that, -Wunterminated-string-initialization in C23) */
+    uint8_t m[16] __attribute__((nonstring)) = "0123456789abcdef";
     METRIC("uart_write() 16 bytes", "%lu cycles", CYCLES(uart_write(1, m, 16)));
     uart_flush(1);
 

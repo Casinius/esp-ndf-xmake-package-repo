@@ -61,7 +61,7 @@ int main(void)
                 static uint8_t b[1700]; uint32_t got = 0, tot = 0, t1 = ccount();
                 while ((ccount() - t1) / 240000u < 150) {
                     int l = rf_wifi_rx(b, sizeof b, 5); if (l < 24) continue;
-                    const uint32_t *hh = (const uint32_t *)rf_wifi_rx_header(), dl = (rf_wifi_rx_desc()[0] >> 12) & 0xFFF;
+                    const uint32_t *hh = (const uint32_t *)rf_wifi_rx_header();
                     tot++; if (!memcmp(b + 4, f + 10, 6)) printf("    (to me: fc %02x%02x len %d a2 %02x%02x%02x%02x%02x%02x rssi %d)\n", b[0], b[1], l, b[10], b[11], b[12], b[13], b[14], b[15], (int8_t)(hh[0] & 0xFF)); if (b[0] != 0x80 && tot < 40) printf("    (any frame: fc %02x%02x len %d a1 %02x%02x%02x%02x%02x%02x a2 %02x%02x%02x%02x%02x%02x)\n", b[0], b[1], l, b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
                     if (memcmp(b + 10, bb, 6) || b[0] == 0x80) continue;                          /* from the AP only */
                     printf("  attempt %d: tx %d, switch %lu us, AP frame fc %02x%02x len %d rssi %d: %02x %02x %02x %02x %02x %02x\n", attempt, rc, (unsigned long)sw, b[0], b[1], l, (int8_t)(hh[0] & 0xFF), b[24], b[25], b[26], b[27], b[28], b[29]);
@@ -96,7 +96,7 @@ int main(void)
             static uint8_t b[1700];
             while ((ccount() - t0) / 240000u < ms) {
                 int l = rf_wifi_rx(b, sizeof b, 20); if (l <= 0) continue;
-                const uint32_t *hh = (const uint32_t *)rf_wifi_rx_header(), dl = (rf_wifi_rx_desc()[0] >> 12) & 0xFFF;
+                const uint32_t *hh = (const uint32_t *)rf_wifi_rx_header();
                 got++; byt[(b[0] >> 2) & 3]++;
                 for (int j = 24; j + 9 <= l; j++) if (!memcmp(b + j, "RAWBEACON", 9)) { tagged++; break; }
                 static const uint8_t peer[6] = { 0x30, 0x30, 0xf9, 0x5a, 0xc1, 0x11 }, peer2[6] = { 0x30, 0x30, 0xf9, 0x5a, 0xc1, 0x10 };
